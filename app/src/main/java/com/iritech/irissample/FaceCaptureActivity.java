@@ -39,6 +39,9 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.iritech.irissample.database.AppDatabase;
+import com.iritech.irissample.database.StudentEntity;
+
 public class FaceCaptureActivity extends AppCompatActivity
         implements SurfaceHolder.Callback, Camera.PreviewCallback {
 
@@ -618,42 +621,25 @@ public class FaceCaptureActivity extends AppCompatActivity
     }
 
     private String checkDuplicateFace(Bitmap newFaceCrop) {
-        File dir = getTargetDir();
-        File[] files = dir.listFiles();
-        if (files == null) return null;
-
         float[] newEmbedding = faceMatchHelper.getFaceEmbedding(newFaceCrop);
         if (newEmbedding == null) return null;
 
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inSampleSize = 2;
+        try {
+            List<StudentEntity> students = AppDatabase.getInstance(this).studentDao().getAllWithEmbedding();
 
-        for (File file : files) {
-            String name = file.getName();
+            for (StudentEntity student : students) {
+                if (entityId != null && !entityId.isEmpty() && student.studentId.equals(entityId)) {
+                    continue;
+                }
 
-            // Bỏ qua file tạm và file chính thức thuộc sinh viên này
-            if (name.startsWith("temp_")) continue;
-            if (entityId != null && !entityId.isEmpty()) {
-                if (name.contains("avatar_" + entityId) || name.contains("face_" + entityId)) continue;
-            }
-
-            if (file.isFile() && name.endsWith(".jpg")) {
-                try {
-                    Bitmap existing = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
-                    if (existing != null) {
-                        float[] existingEmbedding = faceMatchHelper.getFaceEmbedding(existing);
-                        existing.recycle();
-                        if (existingEmbedding != null
-                                && faceMatchHelper.compareFaces(existingEmbedding, newEmbedding)) {
-                            return name.replace("avatar_", "")
-                                    .replace("face_", "")
-                                    .replace(".jpg", "");
-                        }
+                if (student.embedding != null) {
+                    if (faceMatchHelper.compareFaces(student.embedding, newEmbedding)) {
+                        return student.studentId;
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "Lỗi quét file: " + name, e);
                 }
             }
+        } catch (Exception e) {
+            Log.e(TAG, "Lỗi kiểm tra trùng lặp từ Room DB", e);
         }
         return null;
     }

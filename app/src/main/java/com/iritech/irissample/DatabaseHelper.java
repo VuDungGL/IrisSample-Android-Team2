@@ -11,7 +11,7 @@ import java.security.NoSuchAlgorithmException;
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "attendance.db";
-    private static final int DATABASE_VERSION = 20; // Version 20: Thêm semester_start_date/semester_end_date cho subjects
+    private static final int DATABASE_VERSION = 21; // Đồng bộ version 21 với Room AppDatabase
 
     // Bảng ADMIN
     public static final String TABLE_ADMIN = "admin";
@@ -54,6 +54,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_EMAIL = "email";
     public static final String COL_PHOTO_PATH = "photo_path";
     public static final String COL_CHECKIN_PASSWORD = "checkin_password";
+    public static final String COL_EMBEDDING = "embedding";
 
     // Bảng ENROLLMENTS
     public static final String TABLE_ENROLLMENTS = "enrollments";
@@ -114,12 +115,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         // TẠO BẢNG STUDENTS
         String CREATE_STUDENTS_TABLE = "CREATE TABLE " + TABLE_STUDENTS + " (" +
-                COL_STUDENT_ID + " TEXT PRIMARY KEY, " +
+                COL_STUDENT_ID + " TEXT NOT NULL PRIMARY KEY, " +
                 COL_FULL_NAME + " TEXT, " +
                 COL_EMAIL + " TEXT, " +
                 COL_PHONE + " TEXT, " +
                 COL_PHOTO_PATH + " TEXT, " +
-                COL_CHECKIN_PASSWORD + " TEXT);";
+                COL_CHECKIN_PASSWORD + " TEXT, " +
+                COL_EMBEDDING + " BLOB);";
 
         // TẠO BẢNG ENROLLMENTS
         String CREATE_ENROLLMENTS_TABLE = "CREATE TABLE " + TABLE_ENROLLMENTS + " (" +

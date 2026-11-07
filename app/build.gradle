@@ -111,4 +111,9 @@ dependencies {
     // Thêm thư viện TensorFlow Lite để chạy model AI
     implementation 'org.tensorflow:tensorflow-lite:2.14.0'
     implementation 'org.tensorflow:tensorflow-lite-support:0.4.4'
+
+    // Room Database (compatible with compileSdk 29)
+    def room_version = "2.2.6"
+    implementation "androidx.room:room-runtime:$room_version"
+    annotationProcessor "androidx.room:room-compiler:$room_version"
 }

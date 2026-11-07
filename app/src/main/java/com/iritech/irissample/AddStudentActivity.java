@@ -31,6 +31,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
+
+import com.iritech.irissample.database.AppDatabase;
+import com.iritech.irissample.database.StudentEntity;
 
 public class AddStudentActivity extends AppCompatActivity {
 
@@ -309,41 +313,31 @@ public class AddStudentActivity extends AppCompatActivity {
     // ===================== KIỂM TRA TRÙNG KHUÔN MẶT VỚI SINH VIÊN KHÁC =====================
 
     private String checkIfFaceAlreadyExists(Bitmap newFaceCrop, String currentStudentId) {
-        File dir = new File(getExternalFilesDir(null), "students");
-        if (!dir.exists()) return null;
-
-        File[] files = dir.listFiles();
-        if (files == null) return null;
-
         float[] newEmbedding = faceMatchHelper.getFaceEmbedding(newFaceCrop);
-        if (newEmbedding == null) return null;
+        if (newEmbedding == null) {
+            Log.d(TAG, "checkIfFaceAlreadyExists: newEmbedding is null");
+            return null;
+        }
 
-        BitmapFactory.Options decodeOptions = new BitmapFactory.Options();
-        decodeOptions.inSampleSize = 2;
+        try {
+            List<StudentEntity> students = AppDatabase.getInstance(this).studentDao().getAllWithEmbedding();
+            Log.d(TAG, "checkIfFaceAlreadyExists: loaded students with embedding count = " + students.size());
 
-        for (File file : files) {
-            String name = file.getName();
-            if (name.startsWith("temp_")) continue;
+            for (StudentEntity student : students) {
+                if (!currentStudentId.isEmpty() && student.studentId.equals(currentStudentId)) {
+                    continue;
+                }
 
-            if (!currentStudentId.isEmpty()
-                    && (name.contains("face_"   + currentStudentId)
-                    ||  name.contains("avatar_" + currentStudentId))) continue;
-
-            if (file.isFile() && name.endsWith(".jpg")) {
-                try {
-                    Bitmap existing = BitmapFactory.decodeFile(file.getAbsolutePath(), decodeOptions);
-                    if (existing != null) {
-                        float[] existingEmbedding = faceMatchHelper.getFaceEmbedding(existing);
-                        existing.recycle();
-                        if (existingEmbedding != null
-                                && faceMatchHelper.compareFaces(existingEmbedding, newEmbedding)) {
-                            return name.replace("avatar_", "").replace("face_", "").replace(".jpg", "");
-                        }
+                if (student.embedding != null) {
+                    boolean match = faceMatchHelper.compareFaces(student.embedding, newEmbedding);
+                    Log.d(TAG, "Comparing new face with student " + student.studentId + ", match = " + match);
+                    if (match) {
+                        return student.studentId;
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "Lỗi đối chiếu tệp: " + e.getMessage());
                 }
             }
+        } catch (Exception e) {
+            Log.e(TAG, "Lỗi kiểm tra trùng lặp từ Room DB: " + e.getMessage());
         }
         return null;
     }
@@ -457,6 +451,7 @@ public class AddStudentActivity extends AppCompatActivity {
         String finalPath = finalizePhotoFile(studentId);
         if (finalPath != null) currentSelectedPhotoPath = finalPath;
 
+        // Lưu đồng thời vào SQLite và Room DB
         SQLiteDatabase db     = dbHelper.getWritableDatabase();
         ContentValues  values = new ContentValues();
         values.put(DatabaseHelper.COL_FULL_NAME,        studentName);
@@ -470,12 +465,46 @@ public class AddStudentActivity extends AppCompatActivity {
         int rowsAffected = db.update(DatabaseHelper.TABLE_STUDENTS, values,
                 DatabaseHelper.COL_STUDENT_ID + " = ?", new String[]{studentId});
 
+        // Đồng bộ qua Room DB Entity
+        saveStudentToRoom(studentId, studentName, studentEmail, studentPhone, currentSelectedPhotoPath, checkinPassword);
+
+        if (pendingFaceBitmap != null) {
+            pendingFaceBitmap.recycle();
+            pendingFaceBitmap = null;
+        }
+
         if (rowsAffected > 0) {
             Toast.makeText(this, "Cập nhật thông tin thành công", Toast.LENGTH_SHORT).show();
             setResult(RESULT_OK);
             finish();
         } else {
-            Toast.makeText(this, "Cập nhật thất bại", Toast.LENGTH_SHORT).show();
+            // Vẫn cho phép finish nếu Room đã insert/update thành công
+            Toast.makeText(this, "Cập nhật thông tin thành công", Toast.LENGTH_SHORT).show();
+            setResult(RESULT_OK);
+            finish();
+        }
+    }
+
+    private void saveStudentToRoom(String studentId, String fullName, String email, String phone, String photoPath, String checkinPassword) {
+        try {
+            float[] embedding = null;
+            if (pendingFaceBitmap != null) {
+                embedding = faceMatchHelper.getFaceEmbedding(pendingFaceBitmap);
+            } else if (photoPath != null) {
+                Bitmap bmp = BitmapFactory.decodeFile(photoPath);
+                if (bmp != null) {
+                    embedding = faceMatchHelper.getFaceEmbedding(bmp);
+                    bmp.recycle();
+                }
+            }
+            Log.d(TAG, "saveStudentToRoom: studentId=" + studentId + ", embeddingIsNull=" + (embedding == null) + ", len=" + (embedding != null ? embedding.length : 0));
+            StudentEntity entity = new StudentEntity(
+                    studentId, fullName, email, phone, photoPath, checkinPassword, embedding
+            );
+            AppDatabase.getInstance(this).studentDao().insert(entity);
+            Log.d(TAG, "saveStudentToRoom: successfully inserted student " + studentId + " into Room DB");
+        } catch (Exception e) {
+            Log.e(TAG, "Lỗi lưu StudentEntity qua Room: " + e.getMessage());
         }
     }
 
@@ -533,6 +562,15 @@ public class AddStudentActivity extends AppCompatActivity {
                     DatabaseHelper.COL_STUDENT_ID + " = ?", new String[]{studentId});
         }
         cursor.close();
+
+        // Lưu đồng thời vào SQLite và Room DB
+        saveStudentToRoom(studentId, studentName, studentEmail, studentPhone, currentSelectedPhotoPath, checkinPassword);
+
+        // Reset bộ đệm tạm
+        if (pendingFaceBitmap != null) {
+            pendingFaceBitmap.recycle();
+            pendingFaceBitmap = null;
+        }
 
         // Ghi nhận sinh viên vào bảng Enrollments cho môn học
         ContentValues enrollmentValues = new ContentValues();

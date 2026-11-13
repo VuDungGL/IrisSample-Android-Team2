@@ -92,7 +92,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Mã sinh viên"
+                    android:id="@+id/label_student_id"
+                    android:labelFor="@id/edtStudentId"
+                    android:text="@string/student_id_label"
                     android:textSize="13sp"
                     android:textColor="@color/colorTextSecondary"
                     android:layout_marginBottom="4dp" />
@@ -114,7 +116,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Họ và tên"
+                    android:id="@+id/label_student_name"
+                    android:labelFor="@id/edtStudentName"
+                    android:text="@string/student_name_label"
                     android:textSize="13sp"
                     android:textColor="@color/colorTextSecondary"
                     android:layout_marginBottom="4dp" />
@@ -136,7 +140,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Địa chỉ email"
+                    android:id="@+id/label_student_email"
+                    android:labelFor="@id/edtStudentEmail"
+                    android:text="@string/student_email_label"
                     android:textSize="13sp"
                     android:textColor="@color/colorTextSecondary"
                     android:layout_marginBottom="4dp" />
@@ -158,7 +164,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Số điện thoại"
+                    android:id="@+id/label_student_phone"
+                    android:labelFor="@id/edtStudentPhone"
+                    android:text="@string/student_phone_label"
                     android:textSize="13sp"
                     android:textColor="@color/colorTextSecondary"
                     android:layout_marginBottom="4dp" />
@@ -180,7 +188,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Mật khẩu điểm danh"
+                    android:id="@+id/label_student_password"
+                    android:labelFor="@id/edtCheckinPassword"
+                    android:text="@string/student_password_label"
                     android:textSize="13sp"
                     android:textColor="@color/colorTextSecondary"
                     android:layout_marginBottom="4dp" />
@@ -196,7 +206,8 @@
                     android:textColor="@color/colorTextPrimary"
                     android:hint="Nhập mật khẩu điểm danh"
                     android:textColorHint="@color/colorTextHint"
-                    android:inputType="numberPassword"
+                    android:inputType="textPassword"
+                    android:saveEnabled="false"
                     android:layout_marginBottom="24dp" />
 
                 <Button

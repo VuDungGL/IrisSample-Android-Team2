@@ -4,6 +4,8 @@
     <application
         android:name=".IrisApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/student_backup_rules"
+        android:dataExtractionRules="@xml/student_data_extraction_rules"
         android:icon="@drawable/ic_app_logo"
         android:label="@string/app_name"
         android:supportsRtl="true"

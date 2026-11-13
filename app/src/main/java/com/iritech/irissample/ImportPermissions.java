@@ -18,7 +18,10 @@ final class ImportPermissions {
         AccessPolicy.Decision decision = AccessPolicy.decide(role(db, email),
                 AccessPolicy.Action.STUDENT_IMPORT, false);
         if (decision == AccessPolicy.Decision.ALLOW) return true;
-        if (decision != AccessPolicy.Decision.OWN_ONLY || subjectId == null || subjectId.isEmpty()) return false;
+        if (decision != AccessPolicy.Decision.OWN_ONLY) return false;
+        if (subjectId == null || subjectId.isEmpty())
+            return AccessPolicy.decide(role(db, email), AccessPolicy.Action.STUDENT_GLOBAL_VIEW, false)
+                    == AccessPolicy.Decision.ALLOW;
         String adminId = db.getAdminIdByEmail(email);
         return adminId != null && db.isSubjectOwnedByAdmin(subjectId, adminId);
     }

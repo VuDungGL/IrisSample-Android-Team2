@@ -49,4 +49,15 @@ public class MockCheckinAccessRobolectricTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         assertTrue(activity.isFinishing());
     }
+
+    @Test public void regularAdminCanOpenDemoAndStillMustConfirm() {
+        String email = "regular_demo@example.invalid";
+        assertTrue(DatabaseHelper.getInstance(RuntimeEnvironment.getApplication())
+                .insertAdmin(email, "test-only-password", "Admin", null, null, null, null, null, "GV-DEMO"));
+        AccessPolicy.signIn(email);
+        MockCheckinActivity activity = Robolectric.buildActivity(MockCheckinActivity.class,
+                new Intent().putExtra("USER_EMAIL", email)).setup().get();
+        assertFalse(activity.isFinishing());
+        assertNotNull(ShadowAlertDialog.getLatestAlertDialog());
+    }
 }

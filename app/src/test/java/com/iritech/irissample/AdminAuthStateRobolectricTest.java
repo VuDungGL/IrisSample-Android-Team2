@@ -171,7 +171,8 @@ public class AdminAuthStateRobolectricTest {
         assertNotNull(nextCredentialRequest(activity));
         while (Shadows.shadowOf(activity).getNextStartedActivity() != null) { }
         android.content.ContentValues values = new android.content.ContentValues();
-        values.put(DatabaseHelper.COL_ADMIN_ROLE, "ADMIN");
+        // ADMIN now has this permission too; revoke to an unsupported role instead.
+        values.put(DatabaseHelper.COL_ADMIN_ROLE, "UNKNOWN");
         DatabaseHelper.getInstance(activity).getWritableDatabase().update(DatabaseHelper.TABLE_ADMIN,
                 values, DatabaseHelper.COL_ADMIN_EMAIL + " = ?", new String[]{EMAIL});
         activity.onActivityResult(6, Activity.RESULT_OK, null);

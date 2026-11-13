@@ -30,6 +30,10 @@ final class AccessPolicy {
             case PROFILE:
             case SUBJECT_LIST:
             case SUBJECT_CREATE:
+            case ADMIN_MANAGE:
+            case STUDENT_GLOBAL_VIEW:
+            case STUDENT_DELETE_GLOBAL:
+            case DEMO:
                 return Decision.ALLOW;
             case SUBJECT_VIEW:
             case SUBJECT_EDIT:
@@ -49,7 +53,11 @@ final class AccessPolicy {
         if (email == null || db == null) return false;
         Decision decision = decide(db.getAdminRole(email), action, false);
         if (decision == Decision.ALLOW) return true;
-        if (decision != Decision.OWN_ONLY || subjectId == null || subjectId.isEmpty()) return false;
+        if (decision != Decision.OWN_ONLY) return false;
+        if (subjectId == null || subjectId.isEmpty()) {
+            return (action == Action.STUDENT_EDIT || action == Action.STUDENT_IMPORT)
+                    && can(db, Action.STUDENT_GLOBAL_VIEW, null);
+        }
         String adminId = db.getAdminIdByEmail(email);
         return adminId != null && db.isSubjectOwnedByAdmin(subjectId, adminId);
     }
@@ -58,6 +66,7 @@ final class AccessPolicy {
         if (studentId == null || studentId.trim().isEmpty()
                 || !can(db, Action.STUDENT_EDIT, subjectId)) return false;
         if ("SUPER_ADMIN".equals(db.getAdminRole(signedInEmail))) return true;
+        if ((subjectId == null || subjectId.isEmpty()) && can(db, Action.STUDENT_GLOBAL_VIEW, null)) return true;
         try (Cursor student = db.getReadableDatabase().rawQuery(
                 "SELECT 1 FROM students WHERE student_id = ?", new String[]{studentId})) {
             if (!student.moveToFirst()) return true;

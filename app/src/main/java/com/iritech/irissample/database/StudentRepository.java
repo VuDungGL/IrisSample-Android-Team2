@@ -1,6 +1,8 @@
 package com.iritech.irissample.database;
 
 import android.content.ContentValues;
+import com.iritech.irissample.CheckinPassword;
+import com.iritech.irissample.StudentValidation;
 import android.database.sqlite.SQLiteDatabase;
 import androidx.annotation.WorkerThread;
 import com.iritech.irissample.database.face.FaceDatabase;
@@ -16,14 +18,18 @@ public final class StudentRepository {
 
     /** Called under FaceRepository's registration lock, after duplicate validation. */
     @WorkerThread public void save(StudentEntity input, String subjectId, boolean edit, boolean newPhoto) {
+        StudentValidation.requireValid(input.studentId, input.fullName, input.email, input.phone);
         database.runInTransaction(() -> {
             StudentDao dao = database.studentDao();
             StudentEntity old = dao.getById(input.studentId);
             if (edit && old == null) throw new IllegalStateException("Sinh viên không còn tồn tại");
             if (old == null) {
-                dao.insert(input);
+                dao.insert(new StudentEntity(input.studentId, input.fullName, input.email, input.phone,
+                        input.photoPath, CheckinPassword.forSave(input.checkinPassword, null), input.embedding));
             } else {
-                StudentEntity saved = edit ? input : old;
+                StudentEntity saved = edit ? new StudentEntity(input.studentId, input.fullName,
+                        input.email, input.phone, input.photoPath,
+                        CheckinPassword.forSave(input.checkinPassword, old.checkinPassword), input.embedding) : old;
                 if (newPhoto) {
                     saved.photoPath = input.photoPath;
                     saved.embedding = input.embedding;

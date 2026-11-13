@@ -153,7 +153,7 @@ public class StudentManagementActivity extends AppCompatActivity {
                 String phone = cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_PHONE));
                 String pwd   = "";
                 int pwdIdx   = cursor.getColumnIndex(DatabaseHelper.COL_CHECKIN_PASSWORD);
-                if (pwdIdx != -1) pwd = cursor.getString(pwdIdx);
+                if (pwdIdx != -1 && !cursor.isNull(pwdIdx) && !cursor.getString(pwdIdx).isEmpty()) pwd = "configured";
                 int photoIdx = cursor.getColumnIndex(DatabaseHelper.COL_PHOTO_PATH);
                 String photoPath = (photoIdx != -1) ? cursor.getString(photoIdx) : null;
                 allStudents.add(new StudentItem(id, name, email, phone, pwd, photoPath));
@@ -203,12 +203,26 @@ public class StudentManagementActivity extends AppCompatActivity {
         EditText edtPhone = makeEditText("Số điện thoại");
         EditText edtPwd   = makeEditText("Mật khẩu điểm danh (VD: 1234)");
 
-        layout.addView(edtId);
-        layout.addView(edtName);
-        layout.addView(edtEmail);
-        layout.addView(edtPhone);
-        layout.addView(edtPwd);
-        builder.setView(layout);
+        edtPwd.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        edtPwd.setSaveEnabled(false);
+        EditText[] inputs = {edtId, edtName, edtEmail, edtPhone, edtPwd};
+        int[] labels = {R.string.student_id_label, R.string.student_name_label,
+                R.string.student_email_label, R.string.student_phone_label, R.string.student_password_label};
+        for (int i = 0; i < inputs.length; i++) {
+            inputs[i].setHint(RequiredStudentLabels.text(this, labels[i], !isEdit || i < 2));
+            inputs[i].setId(View.generateViewId());
+            TextView label = new TextView(this);
+            boolean required = !isEdit || i < 2;
+            label.setText(RequiredStudentLabels.text(this, labels[i], required));
+            label.setLabelFor(inputs[i].getId());
+            label.setContentDescription(required
+                    ? getString(R.string.student_required_accessibility, getString(labels[i])) : getString(labels[i]));
+            layout.addView(label);
+            layout.addView(inputs[i]);
+        }
+        android.widget.ScrollView formScroll = new android.widget.ScrollView(this);
+        formScroll.addView(layout);
+        builder.setView(formScroll);
 
         if (isEdit) {
             edtId.setText(student.studentId);
@@ -216,25 +230,26 @@ public class StudentManagementActivity extends AppCompatActivity {
             edtName.setText(student.fullName);
             edtEmail.setText(student.email);
             edtPhone.setText(student.phone);
-            edtPwd.setText(student.checkinPassword);
+            edtPwd.setText("");
+            edtPwd.setHint(R.string.student_password_keep);
         }
 
-        builder.setPositiveButton(isEdit ? "Cập nhật" : "Thêm", (dialog, which) -> {
+        builder.setPositiveButton(isEdit ? "Cập nhật" : "Thêm", null);
+        builder.setNegativeButton("Hủy", null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String id    = edtId.getText().toString().trim();
             String name  = edtName.getText().toString().trim();
             String email = edtEmail.getText().toString().trim();
             String phone = edtPhone.getText().toString().trim();
             String pwd   = edtPwd.getText().toString().trim();
 
-            if (id.isEmpty() || name.isEmpty()) {
-                Toast.makeText(this, "Vui lòng nhập Mã và Họ tên", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            if (!StudentFormValidation.validate(isEdit, edtId, edtName, edtEmail, edtPhone, edtPwd)) return;
             if (isEdit) updateStudent(id, name, email, phone, pwd);
             else insertStudent(id, name, email, phone, pwd);
-        });
-        builder.setNegativeButton("Hủy", null);
-        builder.show();
+            dialog.dismiss();
+        }));
+        dialog.show();
     }
 
     private EditText makeEditText(String hint) {
@@ -362,7 +377,12 @@ public class StudentManagementActivity extends AppCompatActivity {
                                 String studentId, String password) {
         if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, subjectId)) return;
         // Bước 1: Xác thực mật khẩu
-        String studentName = dbHelper.verifyCheckinPassword(studentId, password);
+        CheckinPasswordVerifier.verify(this, dbHelper, studentId, password, studentName ->
+                completePasswordCheckin(subjectId, subjectName, studentId, studentName));
+    }
+
+    private void completePasswordCheckin(String subjectId, String subjectName, String studentId, String studentName) {
+        if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, subjectId)) return;
         if (studentName == null) {
             new AlertDialog.Builder(this)
                     .setTitle("❌ Sai thông tin")

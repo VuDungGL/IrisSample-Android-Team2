@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- attendance.db uses the explicit encrypted backup flow, which upgrades legacy credentials first. -->
+<full-backup-content>
+    <exclude domain="database" path="attendance.db" />
+    <exclude domain="database" path="attendance.db-journal" />
+    <exclude domain="database" path="attendance.db-wal" />
+    <exclude domain="database" path="attendance.db-shm" />
+    <exclude domain="database" path="attendance.db.before_restore" />
+    <exclude domain="database" path="attendance.db.restoring" />
+</full-backup-content>

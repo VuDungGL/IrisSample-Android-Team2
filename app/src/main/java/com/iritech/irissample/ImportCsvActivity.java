@@ -67,20 +67,33 @@ public class ImportCsvActivity extends AppCompatActivity {
                 StudentCsvParser.Result parsed = StudentCsvParser.parse(reader);
                 FaceRepository repo = FaceRepository.getInstance(this);
                 int count = 0, existing = 0, failed = parsed.skipped;
-                for (StudentEntity student : parsed.students) {
+                for (int row = 0; row < parsed.students.size(); row++) {
+                    StudentEntity student = parsed.students.get(row);
                     try {
                         boolean isNew = repo.students().getById(student.studentId) == null;
                         repo.saveStudent(student, subjectId, false, false);
                         if (isNew) count++; else existing++;
-                    } catch (RuntimeException saveError) { failed++; }
+                    } catch (RuntimeException saveError) {
+                        failed++;
+                        parsed.errors.add("Dòng " + parsed.lineNumbers.get(row) + ": không thể lưu bản ghi");
+                    }
                 }
                 final int imported = count, alreadyPresent = existing, skipped = failed;
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     btnChooseCsv.setEnabled(true);
-                    Toast.makeText(this, "Thêm mới: " + imported + ", đã tồn tại: " + alreadyPresent
-                            + ", dòng lỗi: " + skipped, Toast.LENGTH_LONG).show();
-                    if (imported + alreadyPresent > 0) { setResult(RESULT_OK); finish(); }
+                    String summary = "Thêm mới: " + imported + ", đã tồn tại: " + alreadyPresent + ", dòng lỗi: " + skipped;
+                    if (imported + alreadyPresent > 0) setResult(RESULT_OK);
+                    if (skipped > 0) {
+                        new android.app.AlertDialog.Builder(this).setTitle("Kết quả import CSV")
+                                .setMessage(summary + "\n" + android.text.TextUtils.join("\n", parsed.errors))
+                                .setPositiveButton("Đóng", (dialog, which) -> {
+                                    if (imported + alreadyPresent > 0) finish();
+                                }).show();
+                    } else {
+                        Toast.makeText(this, summary, Toast.LENGTH_LONG).show();
+                        if (imported + alreadyPresent > 0) finish();
+                    }
                 });
             }
         } catch (Exception e) {

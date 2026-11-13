@@ -668,14 +668,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public String verifyCheckinPassword(String studentId, String password) {
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT " + COL_FULL_NAME + " FROM " + TABLE_STUDENTS + " WHERE " + COL_STUDENT_ID + " = ? AND " + COL_CHECKIN_PASSWORD + " = ?", new String[]{studentId, password});
-        String name = null;
-        if (cursor != null && cursor.moveToFirst()) {
+        SQLiteDatabase db = getWritableDatabase();
+        String stored, name;
+        try (Cursor cursor = db.rawQuery("SELECT full_name,checkin_password FROM students WHERE student_id=?",
+                new String[]{studentId})) {
+            if (!cursor.moveToFirst()) return null;
             name = cursor.getString(0);
-            cursor.close();
-        } else if (cursor != null) {
-            cursor.close(); // truy vấn rỗng: vẫn phải đóng Cursor
+            stored = cursor.getString(1);
+        }
+        if (!CheckinPassword.verify(password, stored)) return null;
+        if (!CheckinPassword.isEncoded(stored)) {
+            try (Cursor setting = db.rawQuery("PRAGMA secure_delete=ON", null)) { setting.moveToFirst(); }
+            ContentValues values = new ContentValues();
+            values.put(COL_CHECKIN_PASSWORD, CheckinPassword.hash(password));
+            // Compare-and-swap: a concurrent password change must not be overwritten or authenticated.
+            if (db.update(TABLE_STUDENTS, values, "student_id=? AND checkin_password=?",
+                    new String[]{studentId, stored}) != 1) return null;
         }
         return name;
     }

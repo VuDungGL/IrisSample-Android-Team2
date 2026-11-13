@@ -46,7 +46,7 @@ public class AccessPolicyRobolectricTest {
                 new Intent().putExtra("USER_EMAIL", SUPER)).setup().get().isFinishing());
     }
 
-    @Test public void teacherCannotUseAnotherCourseIdOrGlobalStudentList() {
+    @Test public void adminUsesGlobalStudentsButCourseOperationsStayScoped() {
         AccessPolicy.signIn(TEACHER);
         for (AccessPolicy.Action action : new AccessPolicy.Action[]{
                 AccessPolicy.Action.SUBJECT_VIEW, AccessPolicy.Action.SUBJECT_EDIT,
@@ -55,9 +55,11 @@ public class AccessPolicyRobolectricTest {
                 AccessPolicy.Action.ATTENDANCE}) {
             assertTrue(action.name(), AccessPolicy.can(db, action, "OWN"));
             assertFalse(action.name(), AccessPolicy.can(db, action, "OTHER"));
-            assertFalse(action.name(), AccessPolicy.can(db, action, null));
+            assertEquals(action.name(), action == AccessPolicy.Action.STUDENT_EDIT
+                    || action == AccessPolicy.Action.STUDENT_IMPORT, AccessPolicy.can(db, action, null));
         }
-        assertFalse(AccessPolicy.can(db, AccessPolicy.Action.STUDENT_GLOBAL_VIEW, null));
+        assertTrue(AccessPolicy.can(db, AccessPolicy.Action.STUDENT_GLOBAL_VIEW, null));
+        assertTrue(AccessPolicy.canEditStudent(db, null, "ANY_STUDENT"));
         assertTrue(Robolectric.buildActivity(StudentListActivity.class,
                 new Intent().putExtra("USER_EMAIL", TEACHER).putExtra("subject_id", "OTHER"))
                 .setup().get().isFinishing());
@@ -77,9 +79,9 @@ public class AccessPolicyRobolectricTest {
                 new Intent().putExtra("USER_EMAIL", SUPER)).setup().get().isFinishing());
     }
 
-    @Test public void teacherCannotOpenTeacherAdministrationOrBackup() {
+    @Test public void adminCanOpenAdministrationButNotBackup() {
         AccessPolicy.signIn(TEACHER);
-        assertTrue(Robolectric.buildActivity(AdminListActivity.class,
+        assertFalse(Robolectric.buildActivity(AdminListActivity.class,
                 new Intent().putExtra("USER_EMAIL", TEACHER)).setup().get().isFinishing());
         assertTrue(Robolectric.buildActivity(BackupRestoreActivity.class,
                 new Intent().putExtra("USER_EMAIL", TEACHER)).setup().get().isFinishing());

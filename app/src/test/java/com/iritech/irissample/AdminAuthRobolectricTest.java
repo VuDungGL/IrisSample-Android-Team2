@@ -79,6 +79,20 @@ public class AdminAuthRobolectricTest {
         assertEquals(EMAIL, opened.getStringExtra("USER_EMAIL"));
     }
 
+    @Test public void regularAdminOpensAdministrationAfterDeviceCredential() {
+        String email = "regular_admin@example.invalid";
+        DatabaseHelper db = DatabaseHelper.getInstance(RuntimeEnvironment.getApplication());
+        assertTrue(db.insertAdmin(email, "test-only-password", "Regular Admin", null, null, null, null, null, "GV-ADMIN"));
+        db.markFirstLoginComplete(email);
+        AccessPolicy.signIn(email);
+        MainActivity activity = launch("ADMIN", email);
+        requestDeviceCredential(activity);
+        activity.onActivityResult(6, Activity.RESULT_OK, null);
+        Intent opened = startedAdmin(activity);
+        assertNotNull(opened);
+        assertEquals(email, opened.getStringExtra("USER_EMAIL"));
+    }
+
     @Test public void credentialResultWithoutPendingChallengeDoesNotOpenAdmin() {
         MainActivity activity = launch("SUPER_ADMIN", EMAIL);
         activity.onActivityResult(6, Activity.RESULT_OK, null);

@@ -91,6 +91,33 @@ public class ImportCsvActivityRobolectricTest {
         }
     }
 
+    @Test public void mod4PartialImportReportsInvalidContactsAndHashesValidPassword() throws Exception {
+        ImportCsvActivity activity = authorizedActivity();
+        deliverAndWait(activity, csv("\uFEFFemail,student_id,phone,full_name,checkin_password\r\n"
+                + "an@gmail.com,SV300,0912345678,  \"Nguyễn, Văn An\",matkhau123\r\n"
+                + "bad@example.com,SV301,abc123xyz,Bad phone,test\r\n"
+                + "emailkhonghople,SV302,123,Bad email,test\r\n"));
+        try (Cursor rows = DatabaseHelper.getInstance(activity).getAllStudents()) {
+            assertEquals(1, rows.getCount());
+            assertTrue(rows.moveToFirst());
+            assertEquals("Nguyễn, Văn An", rows.getString(rows.getColumnIndexOrThrow(DatabaseHelper.COL_FULL_NAME)));
+            assertEquals("0912345678", rows.getString(rows.getColumnIndexOrThrow(DatabaseHelper.COL_PHONE)));
+            String stored = rows.getString(rows.getColumnIndexOrThrow(DatabaseHelper.COL_CHECKIN_PASSWORD));
+            assertTrue(CheckinPassword.isEncoded(stored));
+            assertTrue(CheckinPassword.verify("matkhau123", stored));
+        }
+        android.app.AlertDialog result = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(result);
+        String message = ((android.widget.TextView) result.findViewById(android.R.id.message)).getText().toString();
+        assertTrue(message.contains("Dòng 3:"));
+        assertTrue(message.contains("Dòng 4:"));
+        assertFalse(message.contains("matkhau123"));
+        assertFalse(activity.isFinishing());
+        result.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(activity.isFinishing());
+    }
+
     @Test public void missingIdentityCannotOpenStudentImport() {
         ImportCsvActivity activity = Robolectric.buildActivity(ImportCsvActivity.class).setup().get();
         assertTrue(activity.isFinishing());

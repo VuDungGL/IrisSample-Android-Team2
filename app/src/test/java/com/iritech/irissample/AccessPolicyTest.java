@@ -12,10 +12,14 @@ public class AccessPolicyTest {
         }
     }
 
-    @Test public void teacherGetsOwnCourseAndSelfProfileOnly() {
+    @Test public void adminGetsManagementMenusAndOwnedCourseOperations() {
         for (AccessPolicy.Action action : AccessPolicy.Action.values()) {
             AccessPolicy.Decision expected = action == AccessPolicy.Action.PROFILE
                     || action == AccessPolicy.Action.SUBJECT_CREATE
+                    || action == AccessPolicy.Action.ADMIN_MANAGE
+                    || action == AccessPolicy.Action.STUDENT_GLOBAL_VIEW
+                    || action == AccessPolicy.Action.STUDENT_DELETE_GLOBAL
+                    || action == AccessPolicy.Action.DEMO
                     || action == AccessPolicy.Action.SUBJECT_LIST
                     ? AccessPolicy.Decision.ALLOW
                     : action == AccessPolicy.Action.SUBJECT_VIEW

@@ -100,11 +100,6 @@ public class MockCheckinActivity extends AppCompatActivity {
             finish();
             return;
         }
-        if (email == null || !"SUPER_ADMIN".equals(dbHelper.getAdminRole(email))) {
-            Toast.makeText(this, "Chỉ Super Admin được dùng điểm danh demo", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
         new AlertDialog.Builder(this)
                 .setTitle("Xác nhận điểm danh demo")
                 .setMessage("Chế độ demo có thể ghi hoặc xóa dữ liệu điểm danh thật. Bạn muốn tiếp tục?")

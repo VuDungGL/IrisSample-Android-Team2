@@ -34,9 +34,9 @@ public class ImportPermissionsRobolectricTest {
         RuntimeEnvironment.getApplication().deleteDatabase("attendance.db");
     }
 
-    @Test public void onlySuperAdminImportsTeachers() {
+    @Test public void adminAndSuperAdminImportTeachers() {
         assertTrue(ImportPermissions.canImportTeachers(db, SUPER_EMAIL));
-        assertFalse(ImportPermissions.canImportTeachers(db, TEACHER_EMAIL));
+        assertTrue(ImportPermissions.canImportTeachers(db, TEACHER_EMAIL));
         assertFalse(ImportPermissions.canImportTeachers(db, null));
     }
 
@@ -49,7 +49,7 @@ public class ImportPermissionsRobolectricTest {
     @Test public void teacherImportsStudentsOnlyForOwnedSubject() {
         assertTrue(ImportPermissions.canImportStudents(db, TEACHER_EMAIL, "OWN-101"));
         assertFalse(ImportPermissions.canImportStudents(db, TEACHER_EMAIL, "OTHER-101"));
-        assertFalse(ImportPermissions.canImportStudents(db, TEACHER_EMAIL, null));
+        assertTrue(ImportPermissions.canImportStudents(db, TEACHER_EMAIL, null));
         assertTrue(ImportPermissions.canImportStudents(db, SUPER_EMAIL, "OTHER-101"));
         assertTrue(ImportPermissions.canImportStudents(db, SUPER_EMAIL, null));
         assertFalse(ImportPermissions.canImportStudents(db, null, "OWN-101"));

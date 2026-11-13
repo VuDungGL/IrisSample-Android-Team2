@@ -111,6 +111,9 @@ public class BackupRestoreHelper {
             // 6. Tạo temp ZIP chứa DB + avatar images
             File tempZip = new File(context.getCacheDir(), "temp_backup.zip");
             try (SQLiteDatabase snapshot = SQLiteDatabase.openDatabase(dbFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                CheckinPasswordMigration.upgrade(snapshot);
+                // Repack pages so the new archive does not copy historical deleted credential bytes.
+                snapshot.execSQL("VACUUM");
                 snapshot.beginTransaction();
                 try { createBackupZip(dbFile, avatarFiles, tempZip); }
                 finally { snapshot.endTransaction(); }
@@ -197,6 +200,7 @@ public class BackupRestoreHelper {
                     if (!check.moveToFirst() || !"ok".equals(check.getString(0))) throw new IOException("Invalid backup database");
                 }
                 if (restored.getVersion() != 20 && restored.getVersion() != 21) throw new IOException("Unsupported backup schema");
+                CheckinPasswordMigration.upgrade(restored);
                 // Do not import a different device's stale first-CV1 side database after restore.
                 restored.execSQL("CREATE TABLE IF NOT EXISTS cv1_import_state(id INTEGER NOT NULL PRIMARY KEY)");
                 restored.execSQL("INSERT OR IGNORE INTO cv1_import_state(id) VALUES(1)");

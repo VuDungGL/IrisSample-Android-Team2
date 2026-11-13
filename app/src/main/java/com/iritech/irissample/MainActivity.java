@@ -199,7 +199,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         // Mock Checkin
-        cardMockCheckin.setVisibility("SUPER_ADMIN".equals(dbHelper.getAdminRole(currentUserEmail))
+        cardMockCheckin.setVisibility(AccessPolicy.can(dbHelper, AccessPolicy.Action.DEMO, null)
                 ? View.VISIBLE : View.GONE);
         cardMockCheckin.setOnClickListener(v -> {
             if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.DEMO, null)) return;
@@ -208,8 +208,8 @@ public class MainActivity extends AppCompatActivity {
             openMenuActivity(intent);
         });
 
-        // Quản lý Admin (chỉ Super Admin)
-        if ("SUPER_ADMIN".equals(currentUserRole)) {
+        // Admin management uses the same policy as its destination screen.
+        if (AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null)) {
             cardQuanLyAdmin.setVisibility(View.VISIBLE);
             cardQuanLyAdmin.setOnClickListener(v ->
                     authenticateDeviceLockForAdminManagement());
@@ -823,8 +823,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void authenticateDeviceLockForAdminManagement() {
-        if (!canStartMenuAction() || !"SUPER_ADMIN".equals(currentUserRole)
-                || !"SUPER_ADMIN".equals(dbHelper.getAdminRole(currentUserEmail))) return;
+        if (!canStartMenuAction()
+                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null)) return;
         menuActionState = MenuActionState.AUTHENTICATING_ADMIN;
         final int attempt = ++adminAuthGeneration;
         try {
@@ -883,8 +883,7 @@ public class MainActivity extends AppCompatActivity {
     private void openAdminManagement() {
         if (menuActionState != MenuActionState.AUTHENTICATING_ADMIN
                 || isFinishing() || isDestroyed()) return;
-        if (!"SUPER_ADMIN".equals(currentUserRole)
-                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null)) {
+        if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null)) {
             menuActionState = MenuActionState.IDLE;
             return;
         }

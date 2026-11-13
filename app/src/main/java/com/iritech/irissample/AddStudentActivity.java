@@ -67,6 +67,9 @@ public class AddStudentActivity extends AppCompatActivity {
             finish();
             return;
         }
+        RequiredStudentLabels.apply(this, isEditMode);
+        edtCheckinPassword.setSaveEnabled(false);
+        if (isEditMode) edtCheckinPassword.setHint(R.string.student_password_keep);
         faceDetector = FaceDetection.getClient(new FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).build());
         worker.execute(() -> faceMatchHelper = FaceMatchHelper.getInstance(getApplicationContext()));
@@ -113,7 +116,7 @@ public class AddStudentActivity extends AppCompatActivity {
                     edtStudentName.setText(student.fullName);
                     edtStudentEmail.setText(student.email);
                     edtStudentPhone.setText(student.phone);
-                    edtCheckinPassword.setText(student.checkinPassword);
+                    edtCheckinPassword.setText("");
                     selectedPhotoPath = student.photoPath;
                     showPhoto();
                     setBusy(false);
@@ -203,15 +206,13 @@ public class AddStudentActivity extends AppCompatActivity {
                 subjectId == null || subjectId.isEmpty()
                         ? AccessPolicy.Action.STUDENT_GLOBAL_VIEW : AccessPolicy.Action.STUDENT_EDIT,
                 subjectId)) return;
-        if (!AccessPolicy.canEditStudent(DatabaseHelper.getInstance(this), subjectId,
-                edtStudentId.getText().toString().trim())) return;
         if (busy) return;
         String id = edtStudentId.getText().toString().trim(), name = edtStudentName.getText().toString().trim();
         String email = edtStudentEmail.getText().toString().trim(), phone = edtStudentPhone.getText().toString().trim();
         String password = edtCheckinPassword.getText().toString().trim();
-        if (id.isEmpty() || name.isEmpty() || (!isEditMode && password.isEmpty())) {
-            toast("Vui lòng nhập mã sinh viên, họ tên và mật khẩu điểm danh"); return;
-        }
+        if (!StudentFormValidation.validate(isEditMode, edtStudentId, edtStudentName,
+                edtStudentEmail, edtStudentPhone, edtCheckinPassword)) return;
+        if (!AccessPolicy.canEditStudent(DatabaseHelper.getInstance(this), subjectId, id)) return;
         String staged = selectedPhotoPath;
         float[] vector = pendingFaceEmbedding == null ? null : pendingFaceEmbedding.clone();
         boolean photoChanged = newPhoto;

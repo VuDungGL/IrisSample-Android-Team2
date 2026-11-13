@@ -632,7 +632,8 @@ public class StudentListActivity extends AppCompatActivity {
 
         builder.setPositiveButton("Xác nhận", (dialog, which) -> {
             String password = input.getText().toString().trim();
-            String studentName = dbHelper.verifyCheckinPassword(selectedStudentId, password);
+            final String verifyingId = selectedStudentId;
+            CheckinPasswordVerifier.verify(this, dbHelper, verifyingId, password, studentName -> {
 
             if (studentName == null) {
                 Toast.makeText(StudentListActivity.this, "Sai mật khẩu điểm danh", Toast.LENGTH_SHORT).show();
@@ -641,7 +642,9 @@ public class StudentListActivity extends AppCompatActivity {
 
             // Khung giờ điểm danh đã được kiểm tra ngay khi bấm nút "Điểm danh"
             // (xem onClickListener của btnIdentify trong onCreate).
-            startFaceCaptureFlow(selectedStudentId);
+            if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
+            startFaceCaptureFlow(verifyingId);
+            });
         });
 
         builder.setNegativeButton("Hủy", null);

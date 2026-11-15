@@ -686,7 +686,7 @@ public class StudentListActivity extends AppCompatActivity {
                 startFaceCaptureFlow(requestedId);
                 dialog.dismiss();
             });
-        });
+        }));
         dialog.show();
     }
 

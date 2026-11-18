@@ -16,7 +16,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
+import com.iritech.irissample.database.face.DuplicateCheckResult;
 public class ImportCsvActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_PICK_CSV = 1;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -53,8 +53,16 @@ public class ImportCsvActivity extends AppCompatActivity {
                 for (StudentEntity student : parsed.students) {
                     try {
                         boolean isNew = repo.students().getById(student.studentId) == null;
-                        repo.saveStudent(student, subjectId, false, false);
-                        if (isNew) count++; else existing++;
+                        DuplicateCheckResult result =
+                                repo.saveStudent(student, subjectId, false, false);
+
+                        if (result.isDuplicate()) {
+                            failed++;
+                        } else if (isNew) {
+                            count++;
+                        } else {
+                            existing++;
+                        }
                     } catch (RuntimeException saveError) { failed++; }
                 }
                 final int imported = count, alreadyPresent = existing, skipped = failed;

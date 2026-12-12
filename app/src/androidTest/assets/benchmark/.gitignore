@@ -1,0 +1,4 @@
+faces/*
+liveness/*
+!faces/.gitkeep
+!liveness/.gitkeep

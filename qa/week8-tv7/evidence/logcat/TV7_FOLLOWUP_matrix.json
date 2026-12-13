@@ -1,0 +1,284 @@
+{
+  "commit": "6e029fe95cb3b9739bbcd5f667cd97d1104f9738",
+  "date": "12/12/2026 UTC+7",
+  "cases": [
+    {
+      "id": "W8-TV7-MAN-004",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Form lưu sinh viên và test SQLite kiểm tra metadata, hash, vector và ghi danh. Còn vòng sửa ảnh thao tác trên UI.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-005",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Picker được cấp fixture và màn import từ chối CSV có số điện thoại chứa chữ. Ca CSV dấu phẩy ghi riêng ở RETEST-003. Hỗ trợ XLSX còn chờ.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-006",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Instrumentation kiểm tra số đúng giờ, muộn, vắng, các tab báo cáo và CSV. Bản ghi trùng không làm tăng lượt.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-007",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Backup mã hóa và phục hồi DB QA cô lập đạt. Instrumentation cấp kết quả hủy picker và xác nhận tài khoản QA còn nguyên.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-008",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Tạo lại Activity giữ mã và tên sinh viên, không lưu draft. Chờ vòng back/background và thao tác nhanh trực tiếp.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-010",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Hai DB Android QA và Docker thật hội tụ sau Local Mode → Server Mode. Còn thao tác Cấu hình máy chủ và tắt mạng trực tiếp trên UI.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-MAN-011",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Cùng bộ hồi quy QA và đồng bộ Docker chạy đạt trên emulator và Galaxy A54 theo phạm vi bổ sung.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-E2E-002",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "A tạo sinh viên, lớp và ghi danh rồi Push. B Pull, đổi Local Mode và sửa dữ liệu. A chưa thấy thay đổi khi B còn Local. Sau khi B bật Server Mode, hai DB hội tụ và outbox trống.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-001",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Form báo lỗi email sai và SQLite không có bản ghi fixture.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-002",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Form và luồng CSV qua picker fixture từ chối số chứa chữ. SQLite không phát sinh bản ghi cho hai luồng.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-003",
+      "method": "Automation",
+      "status": "FAIL",
+      "actual": "CSV được import, số điện thoại và email đúng. Họ tên lưu thành Nguyễn Văn An thay vì Nguyễn, Văn An như Bug Report yêu cầu.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": "Regression test parser hiện hành chủ đích chuẩn hóa dấu câu. Cần xác nhận tiêu chí với nhóm phát triển trước khi đổi trạng thái Bug ID gốc."
+    },
+    {
+      "id": "W8-TV7-RETEST-004",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Lưu qua form rồi đọc riêng bản ghi QA: mật khẩu điểm danh có định dạng hash và xác minh đúng. Nhật ký không chứa giá trị hash.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-005",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Bài kiểm tra hồ sơ xác nhận ngày 29/02 lưu và mở lại đúng. Các trường cá nhân còn lại chưa được đóng retest.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-006",
+      "method": "Automation",
+      "status": "FAIL",
+      "actual": "Email chỉ đọc khi xem chi tiết. Khi bấm Chỉnh sửa, trường Email bật nhập liệu, trái với kỳ vọng chỉ đọc trong Bug Report gốc.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": "Giữ Bug ID gốc. Kết quả đối chiếu kỳ vọng cũ, cần xác nhận chính sách cho sửa email hiện hành."
+    },
+    {
+      "id": "W8-TV7-RETEST-008",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Form đăng ký Super Admin đầu tiên báo lỗi email sai và không ghi tài khoản vào DB QA mới.",
+      "environment": "Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-009",
+      "method": "Automation",
+      "status": "PASS",
+      "actual": "Đóng form đăng ký ban đầu chưa hoàn tất và khởi động lại trên emulator QA mới. App vẫn mở Đăng ký Super Admin.",
+      "environment": "Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-010",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Màn Chi tiết Admin mở Date Picker và hiển thị ngày nhuận đã chọn. Chờ xác nhận lưu qua xác thực thiết bị.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    },
+    {
+      "id": "W8-TV7-RETEST-011",
+      "method": "Hybrid",
+      "status": "PASS",
+      "actual": "Lớp lưu Admin trên thiết bị từ chối email sai, SQLite không có bản ghi. Chờ xác nhận thông báo UI sau xác thực thiết bị.",
+      "environment": "Galaxy A54 / Emulator QA",
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_matrix.json",
+      "note": ""
+    }
+  ],
+  "runs": {
+    "emulator-fresh_bootstrap": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator-fresh_bootstrap.txt",
+      "tests": {
+        "firstLaunchRejectsBadSuperAdminEmailAndReopensRegistration": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "emulator-fresh_offline_http": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator-fresh_offline_http.txt",
+      "tests": {
+        "localEditSurvivesModeSwitchAndConvergesWithDocker": "PASS",
+        "loginAndSyncBetweenTwoIndependentAndroidDatabases": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "emulator-fresh_regression": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator-fresh_regression.txt",
+      "tests": {
+        "demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnce": "PASS",
+        "profileKeepsLeapDayAfterSaveAndReopen": "PASS",
+        "emptyStudentIdShowsInlineErrorAndValidIdSaves": "PASS",
+        "demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnceInServerMode": "PASS",
+        "emptyStudentIdShowsInlineErrorInServerMode": "PASS",
+        "parsedColumnsPersistWithNormalizedNamesAndSeparateIds": "PASS",
+        "metadataEditPreservesHashVectorAndEnrollmentAndRejectsEmptyName": "PASS",
+        "scopedStorageBackupRestoresAnIsolatedDatabaseWithoutStoragePermission": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "emulator-fresh_ui": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator-fresh_ui.txt",
+      "tests": {
+        "studentFormAndCsvRejectLettersInPhone": "PASS",
+        "pickerImportPreservesQuotedCsvFieldAndColumnAlignment": "FAIL",
+        "adminDetailShowsDatePickerAndAppliesNewDate": "PASS",
+        "cancelledBackupPickerKeepsTheQaAccount": "PASS",
+        "studentFormPersistsOnlyHashedCheckinPassword": "PASS",
+        "studentDraftSurvivesRecreation": "PASS",
+        "studentFormRejectsInvalidEmail": "PASS",
+        "adminDetailEmailRemainsReadOnlyInEditMode": "FAIL",
+        "adminStorageRejectsMalformedEmail": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "emulator_offline_http": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator_offline_http.txt",
+      "tests": {},
+      "crashed": true,
+      "completed": false
+    },
+    "emulator_regression": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator_regression.txt",
+      "tests": {
+        "demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnce": "PASS",
+        "profileKeepsLeapDayAfterSaveAndReopen": "PASS",
+        "emptyStudentIdShowsInlineErrorAndValidIdSaves": "FAIL"
+      },
+      "crashed": true,
+      "completed": false
+    },
+    "emulator_ui": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_emulator_ui.txt",
+      "tests": {},
+      "crashed": true,
+      "completed": false
+    },
+    "galaxy-a54_offline_http": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_galaxy-a54_offline_http.txt",
+      "tests": {
+        "localEditSurvivesModeSwitchAndConvergesWithDocker": "PASS",
+        "loginAndSyncBetweenTwoIndependentAndroidDatabases": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "galaxy-a54_regression": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_galaxy-a54_regression.txt",
+      "tests": {
+        "demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnce": "PASS",
+        "profileKeepsLeapDayAfterSaveAndReopen": "PASS",
+        "emptyStudentIdShowsInlineErrorAndValidIdSaves": "PASS",
+        "demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnceInServerMode": "PASS",
+        "emptyStudentIdShowsInlineErrorInServerMode": "PASS",
+        "parsedColumnsPersistWithNormalizedNamesAndSeparateIds": "PASS",
+        "metadataEditPreservesHashVectorAndEnrollmentAndRejectsEmptyName": "PASS",
+        "scopedStorageBackupRestoresAnIsolatedDatabaseWithoutStoragePermission": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    },
+    "galaxy-a54_ui": {
+      "evidence": "evidence/logcat/TV7_FOLLOWUP_galaxy-a54_ui.txt",
+      "tests": {
+        "studentFormAndCsvRejectLettersInPhone": "PASS",
+        "pickerImportPreservesQuotedCsvFieldAndColumnAlignment": "FAIL",
+        "adminDetailShowsDatePickerAndAppliesNewDate": "PASS",
+        "cancelledBackupPickerKeepsTheQaAccount": "PASS",
+        "studentFormPersistsOnlyHashedCheckinPassword": "PASS",
+        "studentDraftSurvivesRecreation": "PASS",
+        "studentFormRejectsInvalidEmail": "PASS",
+        "adminDetailEmailRemainsReadOnlyInEditMode": "FAIL",
+        "adminStorageRejectsMalformedEmail": "PASS"
+      },
+      "crashed": false,
+      "completed": true
+    }
+  },
+  "instrumentation": {
+    "PASS": 35,
+    "FAIL": 4
+  }
+}

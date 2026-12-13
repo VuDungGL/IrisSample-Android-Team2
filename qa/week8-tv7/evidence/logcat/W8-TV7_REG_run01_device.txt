@@ -1,0 +1,10 @@
+
+com.iritech.irissample.Cv1DatabaseTest:.................
+com.iritech.irissample.StudentNameNormalizationDeviceTest:..
+com.iritech.irissample.ServerConnectionTest:.
+
+Time: 44,855
+
+OK (20 tests)
+
+

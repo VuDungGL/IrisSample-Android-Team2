@@ -1,0 +1,10 @@
+﻿INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 041651200e8e, Khoi tao 6 bang schema va pgvector theo chuan schema.md
+INFO  [alembic.runtime.migration] Running upgrade 041651200e8e -> 20261114_admin_code, Prevent two lecturers from sharing a nonempty teacher code.
+INFO  [alembic.runtime.migration] Running upgrade 20261114_admin_code -> 20261114_checkin_hash, Hash existing plaintext student checkin passwords.
+INFO  [alembic.runtime.migration] Running upgrade 20261114_checkin_hash -> 20261125_student_photo, Persist synchronized student avatars in PostgreSQL, alongside existing student identity.
+INFO  [alembic.runtime.migration] Running upgrade 20261125_student_photo -> 20261129_photo_deleted, Distinguish an explicitly removed avatar from legacy data missing its image.
+INFO  [alembic.runtime.migration] Running upgrade 20261129_photo_deleted -> 20261130_student_faces_512, Store server-only 512-dimensional templates alongside legacy templates.
+....                                                                     [100%]
+4 passed in 3.17s

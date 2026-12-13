@@ -1,0 +1,39 @@
+Target: galaxy-a54, Docker loopback QA
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7OfflineDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.iritech.irissample.Tv7OfflineDeviceTest:
+INSTRUMENTATION_STATUS: test=localEditSurvivesModeSwitchAndConvergesWithDocker
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7OfflineDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=localEditSurvivesModeSwitchAndConvergesWithDocker
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.ServerConnectionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.iritech.irissample.ServerConnectionTest:
+INSTRUMENTATION_STATUS: test=loginAndSyncBetweenTwoIndependentAndroidDatabases
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.ServerConnectionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=loginAndSyncBetweenTwoIndependentAndroidDatabases
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 4,708
+
+OK (2 tests)
+
+
+INSTRUMENTATION_CODE: -1

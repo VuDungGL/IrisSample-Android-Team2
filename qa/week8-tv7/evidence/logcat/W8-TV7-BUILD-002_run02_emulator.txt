@@ -1,0 +1,11 @@
+﻿Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.iritech.android.irissample.qa/com.iritech.irissample.LoginActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.iritech.android.irissample.qa/com.iritech.irissample.LoginActivity
+TotalTime: 4151
+WaitTime: 4170
+Complete

@@ -1,0 +1,11 @@
+﻿Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.iritech.android.irissample.qa/com.iritech.irissample.LoginActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+TotalTime: 2607
+WaitTime: 2826
+Complete

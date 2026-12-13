@@ -1,0 +1,37 @@
+﻿QA instrumented form, profile and duplicate check-in
+PASS emptyStudentIdShowsInlineErrorAndValidIdSaves
+
+com.iritech.irissample.BugReportV11DeviceTest:.
+
+Time: 8.591
+
+OK (1 test)
+
+
+PASS emptyStudentIdShowsInlineErrorInServerMode
+
+com.iritech.irissample.BugReportV11DeviceTest:.
+
+Time: 6.174
+
+OK (1 test)
+
+
+PASS profileKeepsLeapDayAfterSaveAndReopen
+
+com.iritech.irissample.BugReportV11DeviceTest:.
+
+Time: 7.829
+
+OK (1 test)
+
+
+PASS demoKeepsFirstCheckinAndReportCountsLegacyDuplicatesOnce
+
+com.iritech.irissample.BugReportV11DeviceTest:.
+
+Time: 15.892
+
+OK (1 test)
+
+

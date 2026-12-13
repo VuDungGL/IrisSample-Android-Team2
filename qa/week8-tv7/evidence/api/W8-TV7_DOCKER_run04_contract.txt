@@ -1,0 +1,27 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.9.25, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python
+cachedir: .pytest_cache
+rootdir: /app
+configfile: pytest.ini
+collecting ... collected 16 items
+
+tests/test_online_face_api.py::test_register_checkin_and_sync[192] PASSED [  6%]
+tests/test_online_face_api.py::test_register_checkin_and_sync[512] PASSED [ 12%]
+tests/test_online_face_api.py::test_missing_model_fails_without_creating_profile PASSED [ 18%]
+tests/test_online_face_api.py::test_real_face_pipeline SKIPPED (Prov...) [ 25%]
+tests/test_online_face_api.py::test_similarity_rejects_dimensions_and_invalid_values PASSED [ 31%]
+tests/test_face_sync_contract.py::test_vectors_are_only_in_opt_in_sync_serialization PASSED [ 37%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector0] PASSED [ 43%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector1] PASSED [ 50%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector2] PASSED [ 56%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector3] PASSED [ 62%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector4] PASSED [ 68%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector5] PASSED [ 75%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector6] PASSED [ 81%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector7] PASSED [ 87%]
+tests/test_face_sync_contract.py::test_invalid_vectors_are_rejected[vector8] PASSED [ 93%]
+tests/test_face_sync_contract.py::test_valid_vector_keeps_all_components PASSED [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_online_face_api.py:154: Provide a permitted photo of one face for a real inference smoke test
+======================== 15 passed, 1 skipped in 2.90s =========================

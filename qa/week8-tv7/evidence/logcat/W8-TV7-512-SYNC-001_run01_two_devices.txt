@@ -1,0 +1,43 @@
+﻿QA student=TV7PHOTO8EFD39E123 | A=SM-A546E | B=Pixel_10a emulator | avatar=color fixture
+Device A scenario create
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 5,261
+
+OK (1 test)
+
+
+Device A scenario metadata
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 3,508
+
+OK (1 test)
+
+
+Device B scenario receive_red
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:
+Error in runScenario(com.iritech.irissample.StudentPhotoSyncDeviceTest):
+java.lang.IllegalStateException: Hãy đăng nhập tài khoản cũ và đồng bộ hết dữ liệu trước khi đổi tài khoản.
+	at com.iritech.irissample.ServerSessionCoordinator.drain(ServerSessionCoordinator.java:30)
+	at com.iritech.irissample.ServerSessionCoordinator.login(ServerSessionCoordinator.java:48)
+	at com.iritech.irissample.StudentPhotoSyncDeviceTest.login(StudentPhotoSyncDeviceTest.java:58)
+	at com.iritech.irissample.StudentPhotoSyncDeviceTest.runScenario(StudentPhotoSyncDeviceTest.java:134)
+
+
+Time: 0.9
+There was 1 failure:
+1) runScenario(com.iritech.irissample.StudentPhotoSyncDeviceTest)
+java.lang.IllegalStateException: Hãy đăng nhập tài khoản cũ và đồng bộ hết dữ liệu trước khi đổi tài khoản.
+	at com.iritech.irissample.ServerSessionCoordinator.drain(ServerSessionCoordinator.java:30)
+	at com.iritech.irissample.ServerSessionCoordinator.login(ServerSessionCoordinator.java:48)
+	at com.iritech.irissample.StudentPhotoSyncDeviceTest.login(StudentPhotoSyncDeviceTest.java:58)
+	at com.iritech.irissample.StudentPhotoSyncDeviceTest.runScenario(StudentPhotoSyncDeviceTest.java:134)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

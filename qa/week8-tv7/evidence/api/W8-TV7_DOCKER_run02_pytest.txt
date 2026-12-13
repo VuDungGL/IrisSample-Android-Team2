@@ -1,0 +1,6 @@
+﻿...s....................EE.........                                      [100%]
+=========================== short test summary info ============================
+ERROR tests/test_tv5_server_login.py::test_push_then_login_me_and_password_change_without_password_pull[ADMIN]
+ERROR tests/test_tv5_server_login.py::test_push_then_login_me_and_password_change_without_password_pull[SUPER_ADMIN]
+SKIPPED [1] tests/test_online_face_api.py:154: Provide a permitted photo of one face for a real inference smoke test
+32 passed, 1 skipped, 2 errors in 10.25s

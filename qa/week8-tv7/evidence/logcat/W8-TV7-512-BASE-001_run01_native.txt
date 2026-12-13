@@ -1,0 +1,8 @@
+
+com.iritech.irissample.Mbf512LocalDeviceTest:.
+
+Time: 0,718
+
+OK (1 test)
+
+

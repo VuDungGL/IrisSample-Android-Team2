@@ -1,0 +1,76 @@
+﻿QA student=TV7PHOTO81EEDE3FB9 | A=SM-A546E | B=TV7Week8Fresh emulator | avatar=color fixture
+Device A scenario create
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 2,514
+
+OK (1 test)
+
+
+Device A scenario metadata
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 2,522
+
+OK (1 test)
+
+
+Device B scenario receive_red
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 3.357
+
+OK (1 test)
+
+
+Device A scenario replace
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 2,226
+
+OK (1 test)
+
+
+Device B scenario receive_blue
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 2.057
+
+OK (1 test)
+
+
+Device A scenario remove
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 2,308
+
+OK (1 test)
+
+
+Device B scenario receive_removed
+
+com.iritech.irissample.StudentPhotoSyncDeviceTest:.
+
+Time: 1.2
+
+OK (1 test)
+
+
+BEGIN
+ student_rows | photo_deleted_rows | vector192_rows 
+--------------+--------------------+----------------
+            1 |                  1 |              1
+(1 row)
+
+ vector512_server_rows 
+-----------------------
+                     0
+(1 row)
+
+COMMIT

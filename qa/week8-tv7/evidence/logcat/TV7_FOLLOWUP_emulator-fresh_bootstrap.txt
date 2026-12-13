@@ -1,0 +1,24 @@
+﻿Target: fresh TV7Followup emulator, QA package
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7BootstrapDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.iritech.irissample.Tv7BootstrapDeviceTest:
+INSTRUMENTATION_STATUS: test=firstLaunchRejectsBadSuperAdminEmailAndReopensRegistration
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7BootstrapDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=firstLaunchRejectsBadSuperAdminEmailAndReopensRegistration
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.626
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

@@ -1,0 +1,6 @@
+﻿Docker Engine 29.9.3
+FACE_ENROLL_DIMENSION=192
+FACE_MODEL_512_PATH configured=False
+FACE_MATCH_THRESHOLD_512 configured=False
+BREVO_SMTP_LOGIN configured=False
+BREVO_SMTP_KEY configured=False

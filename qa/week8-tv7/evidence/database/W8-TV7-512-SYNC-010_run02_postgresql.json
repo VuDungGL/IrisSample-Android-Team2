@@ -1,0 +1,49 @@
+{
+  "qa_student_id": "TV7QA02B6BFA38B09",
+  "qa_target": "http://127.0.0.1:15081",
+  "checks": {
+    "health": {
+      "http": 200,
+      "ok": true
+    },
+    "login": {
+      "http": 200,
+      "ok": true
+    },
+    "me": {
+      "http": 200,
+      "ok": true
+    },
+    "missing_token": {
+      "http": 401,
+      "ok": true
+    },
+    "refresh": {
+      "http": 200,
+      "ok": true
+    },
+    "registration_metadata": {
+      "http": 201,
+      "ok": true
+    },
+    "duplicate": {
+      "http": 409,
+      "code": "STUDENT_EXISTS",
+      "expected_code": "STUDENT_CONFLICT",
+      "ok": false
+    },
+    "missing_student_id": {
+      "http": 400,
+      "code": "VALIDATION_ERROR",
+      "expected_http": 422,
+      "ok": false
+    },
+    "db_read_only": {
+      "ok": true,
+      "student_rows": 1,
+      "matching_name_rows": 1,
+      "server_512d_rows_for_this_metadata_registration": 0,
+      "server_512d_schema_type": "vector(512)"
+    }
+  }
+}

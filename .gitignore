@@ -12,6 +12,12 @@ local.properties
 
 # Local real-face benchmark inputs
 benchmark-faces/
+app/src/androidTest/assets/benchmark/faces/*.jpg
+app/src/androidTest/assets/benchmark/faces/*.jpeg
+app/src/androidTest/assets/benchmark/faces/*.png
+app/src/androidTest/assets/benchmark/liveness/*.jpg
+app/src/androidTest/assets/benchmark/liveness/*.jpeg
+app/src/androidTest/assets/benchmark/liveness/*.png
 
 # Android Studio generated files and folders
 captures/

@@ -851,6 +851,15 @@ public class FaceCaptureActivity extends AppCompatActivity
                     throw new IllegalArgumentException("Không đủ 5 landmark để đối chiếu MBF");
                 }
                 alignedForMatch = FaceAlignmentHelper.align(currentFaceCrop, points);
+                com.iritech.irissample.face.AlignmentDebugHelper.saveAlignedFaceToCache(this, alignedForMatch, "checkin_" + (entityId != null ? entityId : "face"));
+                
+                float[] mbfEmb = mbf512Helper.getFaceEmbedding(alignedForMatch);
+                StringBuilder sb = new StringBuilder();
+                for (float v : mbfEmb) {
+                    sb.append(v).append(",");
+                }
+                Log.d("MBF512_EMBEDDING", "Check-in MBF512 (" + entityId + "): " + sb.toString());
+
                 matched = FaceVerification.matchesMbf512(
                         mbf512Helper, referenceMbf512Embedding, alignedForMatch);
             } else {
@@ -1470,6 +1479,16 @@ public class FaceCaptureActivity extends AppCompatActivity
                     Bitmap alignedFace = null;
 
                     try {
+                        // Debug align luôn bất kể mbfEnabled để kiểm tra bằng mắt (Step 1)
+                        try {
+                            List<PointF> dbgLandmarks = extractMbfLandmarks(detectedFace);
+                            if (dbgLandmarks != null) {
+                                Bitmap dbgAligned = FaceAlignmentHelper.align(rotatedBitmap, dbgLandmarks);
+                                com.iritech.irissample.face.AlignmentDebugHelper.saveAlignedFaceToCache(this, dbgAligned, "enroll_" + (entityId != null ? entityId : "face"));
+                                dbgAligned.recycle();
+                            }
+                        } catch (Exception ignored) {}
+
                         // MBF cần ảnh đã căn chỉnh theo 5 landmarks.
                         if (mbfEnabled) {
                             List<PointF> landmarks =

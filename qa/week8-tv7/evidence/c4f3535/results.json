@@ -1,0 +1,2391 @@
+{
+  "commit": "c4f3535",
+  "device": "Samsung Galaxy A54 SM-A546E",
+  "date": "2026-12-16",
+  "server_url": "https://mysql-bare-storage-mpegs.trycloudflare.com/",
+  "standalone": {
+    "counts": {
+      "PASS": 40,
+      "SKIPPED": 1,
+      "FAIL": 1
+    },
+    "runs": {
+      "android-standalone.txt": {
+        "Tv7FollowupDeviceTest#studentFormAndCsvRejectLettersInPhone": "PASS",
+        "Tv7FollowupDeviceTest#pickerImportPreservesQuotedCsvFieldAndColumnAlignment": "PASS",
+        "Tv7FollowupDeviceTest#adminDetailShowsDatePickerAndAppliesNewDate": "PASS",
+        "Tv7FollowupDeviceTest#cancelledBackupPickerKeepsTheQaAccount": "PASS",
+        "Tv7FollowupDeviceTest#studentFormPersistsOnlyHashedCheckinPassword": "PASS",
+        "Tv7FollowupDeviceTest#studentDraftSurvivesRecreation": "PASS",
+        "Tv7FollowupDeviceTest#studentFormRejectsInvalidEmail": "PASS",
+        "Tv7FollowupDeviceTest#adminDetailEmailRemainsReadOnlyInEditMode": "PASS",
+        "Tv7FollowupDeviceTest#adminStorageRejectsMalformedEmail": "PASS",
+        "Cv1DatabaseTest#encryptedBackupRestoreKeepsVectorsAndRollsBackBadPassword": "PASS",
+        "Cv1DatabaseTest#photoIsKeptOnRollbackAndRemovedOnlyAfterSuccessfulReplacement": "PASS",
+        "Cv1DatabaseTest#duplicateIsRejectedBeforeAnyStudentIsWritten": "PASS",
+        "Cv1DatabaseTest#invalidEmbeddingCannotRegister": "PASS",
+        "Cv1DatabaseTest#failedMigrationRollsBackAndPreservesOriginalDatabase": "PASS",
+        "Cv1DatabaseTest#editingMetadataPreservesFaceAndPhoto": "PASS",
+        "Cv1DatabaseTest#equalAdminAndStudentIdsRemainIndependentAndAdminDeleteCleansVector": "PASS",
+        "Cv1DatabaseTest#adminProfileAndVectorCommitTogetherAndRejectDuplicates": "PASS",
+        "Cv1DatabaseTest#existingEnrollmentStatusIsNotReplaced": "PASS",
+        "Cv1DatabaseTest#enrollmentFailureRollsBackStudentAndEmbedding": "PASS",
+        "Cv1DatabaseTest#migration21To24KeepsRoomStudentsAndPendingSync": "PASS",
+        "Cv1DatabaseTest#concurrentProductionRegistrationsSaveExactlyOne": "PASS",
+        "Cv1DatabaseTest#newEmbeddingCannotBypassDuplicateCheckViaMetadataFlag": "PASS",
+        "Cv1DatabaseTest#importPreviousCv1DatabaseDoesNotNeedJpgAndDoesNotResurrectDeletedOwner": "PASS",
+        "Cv1DatabaseTest#deleteStudentRemovesVectorButUnenrollDoesNot": "PASS",
+        "Cv1DatabaseTest#migration20To21PreservesStudentsEnrollmentsAndHistory": "PASS",
+        "Cv1DatabaseTest#studentAndVectorShareOneRowAndLegacyReadersSeeThem": "PASS",
+        "DatabaseV21SyncTest#insert_withoutUuid_getsUuid_andWritesOutbox": "PASS",
+        "DatabaseV21SyncTest#applyRemote_exceptionStillResetsFlag": "PASS",
+        "DatabaseV21SyncTest#enqueueAllForSync_isIdempotent_andResetAfterRestoreClearsLastSeq": "PASS",
+        "DatabaseV21SyncTest#update_bumpsUpdatedAt_keepsUuid_andWritesOutbox": "PASS",
+        "DatabaseV21SyncTest#upgradeFromV20_keepsAllData_andFillsUuid": "PASS",
+        "DatabaseV21SyncTest#delete_writesTombstone": "PASS",
+        "DatabaseV21SyncTest#tablesWithAutoIncrementKey_alsoWriteOutbox": "PASS",
+        "DatabaseV21SyncTest#applyRemote_suppressesTriggers_andRestoresFlag": "PASS",
+        "DatabaseV21SyncTest#rapidEditsAndDeleteAlwaysAdvanceTimestamp": "PASS",
+        "DatabaseV21SyncTest#upgradeFromV22PreservesPendingChangesAndReplacesLegacyTriggers": "PASS",
+        "Mbf512LocalDeviceTest#nativeModelReturnsFiniteIndependent512VectorsAndCloses": "PASS",
+        "Mbf512LocalDeviceTest#upgradesRealLegacyPhotoWithoutChangingLegacyVector": "SKIPPED",
+        "ServerConnectionTest#scopedStorageBackupRestoresAnIsolatedDatabaseWithoutStoragePermission": "PASS"
+      },
+      "android-standalone-database.txt": {
+        "Tv7DatabaseDeviceTest#standaloneAttendancePersistsAndSkipsServer": "PASS",
+        "Tv7DatabaseDeviceTest#legacyCredentialStartingWithDollarMigrates": "FAIL",
+        "Tv7DatabaseDeviceTest#legacyPlaintextCredentialMigrates": "PASS"
+      }
+    }
+  },
+  "server": {
+    "counts": {
+      "PASS": 9
+    },
+    "runs": {
+      "android-server-sync.txt": {
+        "ServerConnectionTest#loginAndSyncBetweenTwoIndependentAndroidDatabases": "PASS"
+      },
+      "android-server-contract.txt": {
+        "Tv7CloudflareDeviceTest#registrationValidationConflictAndInvalidPhoto": "PASS",
+        "Tv7CloudflareDeviceTest#attendanceFixtureRoundTripsFromApiToAndroidSqlite": "PASS",
+        "Tv7CloudflareDeviceTest#expiredQaAccessTokenCanBeRefreshed": "PASS",
+        "Tv7CloudflareDeviceTest#settingsCheckReachesBothHealthEndpoints": "PASS"
+      },
+      "android-network-off.txt": {
+        "Tv7CloudflareDeviceTest#unavailableServerSurfacesTransportOrGatewayError": "PASS"
+      },
+      "android-network-restored.txt": {
+        "Tv7CloudflareDeviceTest#settingsCheckReachesBothHealthEndpoints": "PASS"
+      },
+      "android-server-unresponsive.txt": {
+        "Tv7CloudflareDeviceTest#unavailableServerSurfacesTransportOrGatewayError": "PASS"
+      },
+      "android-server-restored.txt": {
+        "Tv7CloudflareDeviceTest#settingsCheckReachesBothHealthEndpoints": "PASS"
+      }
+    }
+  },
+  "jvm": {
+    "counts": {
+      "PASS": 458
+    },
+    "tests": [
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherGlobalAddStudentChoosesOwnedSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "forgedIntentEmailCannotOpenAnotherProfile",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherCannotEditStudentOnlyEnrolledInAnotherCourse",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "superAdminCannotEditAnotherSuperAdminThroughTeacherScreen",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "sessionSurvivesProcessStateLossAndLogoutClearsIt",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherGlobalDeletePromptsToUnenrollOnly",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherCannotOpenTeacherAdministrationOrBackup",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "onlySuperAdminMaySendEmail",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherGlobalEditStudentChoosesEnrolledSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "globalStudentListCannotWriteAttendanceWithoutSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "teacherCannotUseAnotherCourseIdButCanOpenGlobalStudentList",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "roleChangeTakesEffectWithoutSigningInAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "loginActivityResumesSavedSessionWithoutSigningOut",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyRobolectricTest",
+        "test": "noSessionDeniesEveryActionEvenWhenIntentClaimsSuperAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyTest",
+        "test": "teacherCanUseDashboardStudentAndDemoMenus",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyTest",
+        "test": "everyActionDeniesUnknownAndStudentAccounts",
+        "status": "PASS"
+      },
+      {
+        "class": "AccessPolicyTest",
+        "test": "superAdminCanManageAllIncludingEmail",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "pullIgnoresCredentialsAndDoesNotCreateOutbox",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "newPulledAccountHasNoLocalCredential",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "pullDefersRowWithPendingLocalChange",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "legacySha256IsVerifiedAndUpgraded",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "changePasswordCreatesOutboxAndProfileUpdateOmitsPassword",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "resetRejectsTokenRevokedAfterValidation",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "adminAuthenticationRejectsLegacyPlaintext",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "resetConsumesTokenAndNeverPushesToken",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "creationUsesSaltedHashAndPushPreservesIt",
+        "status": "PASS"
+      },
+      {
+        "class": "AccountPasswordSyncRobolectricTest",
+        "test": "twoAccountsWithSamePasswordUseDifferentSalts",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthRobolectricTest",
+        "test": "cancelledDeviceCredentialDoesNotOpenAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthRobolectricTest",
+        "test": "successfulDeviceCredentialOpensAdminForSuperAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthRobolectricTest",
+        "test": "credentialResultWithoutPendingChallengeDoesNotOpenAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthRobolectricTest",
+        "test": "credentialResultCannotElevateWrongRoleOrUnknownAccount",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "otherMenuActionsAreBlockedUntilCredentialIsCancelled",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "successfulCredentialResultIsConsumedOnlyOnce",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "repeatedAdminClicksRequestOnlyOneDeviceCredential",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "secureDeviceRequestsPinAndCancellationAllowsFreshAttempt",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "correctAppPasswordOpensAdminOnlyOnce",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "pendingPinResultSurvivesActivityRecreation",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "incorrectAppPasswordAllowsRetryAndCancellation",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "unrelatedActivityResultNeverOpensAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "pinResultBeforeResumeDoesNotUnlockNavigationToAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminAuthStateRobolectricTest",
+        "test": "roleIsCheckedAgainAfterSuccessfulPin",
+        "status": "PASS"
+      },
+      {
+        "class": "AntiSpoofCropRobolectricTest",
+        "test": "faceNearEdgeShiftsCropInsideFrameKeepingItsSize",
+        "status": "PASS"
+      },
+      {
+        "class": "AntiSpoofCropRobolectricTest",
+        "test": "faceCloseToCameraLowersScaleInsteadOfDistorting",
+        "status": "PASS"
+      },
+      {
+        "class": "AntiSpoofCropRobolectricTest",
+        "test": "nonSquareFaceBoxKeepsItsOwnAspectRatio",
+        "status": "PASS"
+      },
+      {
+        "class": "AttendanceReferenceRobolectricTest",
+        "test": "studentWithReferenceReachesPasswordStep",
+        "status": "PASS"
+      },
+      {
+        "class": "AttendanceReferenceRobolectricTest",
+        "test": "studentWithoutReferenceCannotOpenAttendanceCamera",
+        "status": "PASS"
+      },
+      {
+        "class": "AttendanceTimeUtilsTest",
+        "test": "parseDayOfWeekIdentifiesCorrectDays",
+        "status": "PASS"
+      },
+      {
+        "class": "AttendanceTimeUtilsTest",
+        "test": "overnightClassHasWindowsAcrossMidnight",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "second401DoesNotRefreshAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "concurrentRefreshReusesAlreadyRotatedToken",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "missingRefreshTokenCannotRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "refresh401ClearsOnlyAttemptTokens",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "expiredAccessRefreshesAndRetriesWithNewToken",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "invalidRefreshJsonIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "timeoutDoesNotChangeTokens",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "missingAccessTokenIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "TokenAuthenticatorRobolectricTest",
+        "test": "wrongLoginNeverRefreshes",
+        "status": "PASS"
+      },
+      {
+        "class": "AvatarColorRobolectricTest",
+        "test": "whitespaceOnlyNameUsesFallbackInitial",
+        "status": "PASS"
+      },
+      {
+        "class": "AvatarColorRobolectricTest",
+        "test": "nameWithMinimumHashCodeCanRenderBothAvatars",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinAuthenticationRobolectricTest",
+        "test": "destroyedActivityCannotReceiveCompletion",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinAuthenticationRobolectricTest",
+        "test": "verificationDoesNotBlockMainAndReturnsOnMain",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinBackupRestoreRobolectricTest",
+        "test": "oldEncryptedRawDatabasePreservesLegacyAndUpgradesOnLogin",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinBackupRestoreRobolectricTest",
+        "test": "encryptedZipPreservesHashWithoutRehashing",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinCredentialTest",
+        "test": "matchesPbkdf2Sha256VectorAndProvider",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinCredentialTest",
+        "test": "malformedUnsupportedAndBlankFailClosed",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinCredentialTest",
+        "test": "hashShapedUserInputIsHashedAsPassword",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinCredentialTest",
+        "test": "randomSaltsAndCorrectWrongPasswords",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "legacyWrongDoesNotWriteCorrectUpgradesAndMalformedFailsClosed",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "staleEncodedEntityCannotBeDoubleHashedAfterPasswordReset",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "mainThreadCannotRunKdfVerification",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "createBlankEditChangeResaveAndHashShapedPassword",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "concurrentResetWinsOverLegacyUpgrade",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "rollbackRestoresRawCredentialSoRetrySaveSucceeds",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "repeatedSaveAndEnrollmentDoNotMultiplyStudentRows",
+        "status": "PASS"
+      },
+      {
+        "class": "CheckinPersistenceRobolectricTest",
+        "test": "validationRejectsBeforeInsertAndKeepsExistingBiometrics",
+        "status": "PASS"
+      },
+      {
+        "class": "AdminEmailChangeRobolectricTest",
+        "test": "changingAdminEmailKeepsAccountIdAndRejectsDuplicate",
+        "status": "PASS"
+      },
+      {
+        "class": "EmailRecipientAdapterTest",
+        "test": "selectedCountMatchesUniqueEmailsSent",
+        "status": "PASS"
+      },
+      {
+        "class": "EmailServiceUnavailableTest",
+        "test": "missingSmtpConfigFailsResetAndReportsDelivery",
+        "status": "PASS"
+      },
+      {
+        "class": "ExampleUnitTest",
+        "test": "addition_isCorrect",
+        "status": "PASS"
+      },
+      {
+        "class": "ExistingStudentEnrollmentRobolectricTest",
+        "test": "subjectOffersExistingStudentsAndKeepsManualCreation",
+        "status": "PASS"
+      },
+      {
+        "class": "ExistingStudentEnrollmentRobolectricTest",
+        "test": "existingPickerExcludesEnrolledAndPreservesSelectionWhileSearching",
+        "status": "PASS"
+      },
+      {
+        "class": "ExistingStudentEnrollmentRobolectricTest",
+        "test": "addingExistingStudentsOnlyCreatesMemberships",
+        "status": "PASS"
+      },
+      {
+        "class": "ExistingStudentEnrollmentRobolectricTest",
+        "test": "adminCanChooseForOwnedSubjectButCannotChooseForOtherSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCaptureLivenessGateTest",
+        "test": "backgroundInvalidatesEvenACompletedMatch",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCaptureLivenessGateTest",
+        "test": "lostFaceOrFailedChallengeRevokesPreviousSession",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCaptureLivenessGateTest",
+        "test": "recognitionRequiresCompletedLiveness",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCaptureLivenessRobolectricTest",
+        "test": "matchingCannotStartBeforeLivenessCompletes",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCaptureLivenessRobolectricTest",
+        "test": "completedFrameCannotMatchAfterPauseAndResume",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceCosineJvmBenchmarkTest",
+        "test": "measuresIdenticalAndOrthogonalSyntheticVectors",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "duplicateWorksWithoutPhotoFile",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "emptyDatabase",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "corruptStoredBlobIsSkipped",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "differentFacesDoNotMatch",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "userTypesStayIsolated",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "excludesOnlySelfInSelectedType",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "findsBestRatherThanFirstAboveThreshold",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "thousandVectorsFindLastMatch",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceDuplicateDetectionTest",
+        "test": "invalidQueryFailsClosed",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testZeroVectorRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testConvertNaNReturnsNull",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testConvertNullReturnsNull",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testConvertWrongLengthReturnsNull",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testRoundtripConversion",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testCorruptFiniteSizeBlobRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingConverterTest",
+        "test": "testConvertInfinityReturnsNull",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingValidatorTest",
+        "test": "testValid192D",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingValidatorTest",
+        "test": "testValid512D",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingValidatorTest",
+        "test": "testInvalidLength",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceEmbeddingValidatorTest",
+        "test": "testNullEmbedding",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "validEmbeddingIsAcceptedAsReferenceFace",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "legacyAvatarFileIsAcceptedAsReferenceFace",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "corruptEmbeddingWithoutPhotoIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "studentWithoutPhotoOrEmbeddingHasNoReferenceFace",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "strictMbfGuardRejectsLegacySizedAndInvalid512Blobs",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceReferenceGuardRobolectricTest",
+        "test": "corruptLegacyPhotoWithoutEmbeddingIsRejectedByNativeDecoder",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidEmbedding_AllZeros",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "measuresJvmCosineOnlyWithSyntheticVectors",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testSimilarity_ThresholdBoundary",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidThresholdRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testOrthogonalVectors",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testSimilarity_OppositeVectors_ReturnsMinusOne",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidEmbedding_WrongDimension",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidEmbedding_Infinity",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidEmbedding_Null",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testExtremeFiniteValuesRemainStable",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testExactThresholdAndJustBelow",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testInvalidEmbedding_NaN",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testSimilarity_IdenticalVectors_ReturnsOne",
+        "status": "PASS"
+      },
+      {
+        "class": "FaceSimilarityCalculatorTest",
+        "test": "testValidEmbeddingValidation",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvActivityRobolectricTest",
+        "test": "managementEntryPointKeepsValidRowsAndReportsPhysicalErrors",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvActivityRobolectricTest",
+        "test": "missingIdentityCannotOpenStudentImport",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvActivityRobolectricTest",
+        "test": "headerOnlyReturnsAfterResultAndUnreadableFileReturnsToCaller",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvActivityRobolectricTest",
+        "test": "bothEntryPointsRejectCorruptionBeforeAnyDatabaseOrOutboxWrite",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvActivityRobolectricTest",
+        "test": "importsQuotedVietnameseNameAndKeepsFirstDuplicate",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvFlowRobolectricTest",
+        "test": "cancelReturnsToCaller",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvFlowRobolectricTest",
+        "test": "opensDocumentPickerImmediately",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvFlowRobolectricTest",
+        "test": "adminOpensPickerForOwnedSubjectAndCanCancel",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvFlowRobolectricTest",
+        "test": "adminCannotImportOtherAdminsSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportCsvFlowRobolectricTest",
+        "test": "superAdminOpensPickerForAnySubject",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportPermissionsRobolectricTest",
+        "test": "onlySuperAdminImportsTeachers",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportPermissionsRobolectricTest",
+        "test": "teacherAndSuperAdminImportSubjects",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportPermissionsRobolectricTest",
+        "test": "teacherImportsStudentsOnlyForOwnedSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportValidationRobolectricTest",
+        "test": "timeSlotRequiresRealOrderedTimes",
+        "status": "PASS"
+      },
+      {
+        "class": "ImportValidationRobolectricTest",
+        "test": "duplicateTeacherCodeIsRejectedAcrossDifferentEmails",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "savingStudentWithLecturerFaceIsRefused",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "lecturerFaceUnlikeAnyStudentIsAccepted",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "lecturerWarningReachesTheUser",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "lecturerWithSameIdAsStudentIsNotExcluded",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "differentFaceIsAccepted",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "lecturerFaceMatchingAStudentIsRefused",
+        "status": "PASS"
+      },
+      {
+        "class": "LecturerFaceDuplicateRobolectricTest",
+        "test": "studentFaceMatchingALecturerIsReported",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "flashPassCompletesOnceAndCancelsTimeout",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "lostFaceAfterCompletionRequiresNewChallenge",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "resultBeforeFlashCannotCompleteLiveness",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "flashFailureNeverCompletesEvenWithLateSuccess",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "resetRevokesPendingFlashCallback",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessFlashChallengeRobolectricTest",
+        "test": "flashTimeoutFailsAndRejectsLateResult",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessLogicTest",
+        "test": "testStateTransitionToBlinkRequested",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessLogicTest",
+        "test": "testBlinkSequenceOnlyReachesHeadShakeWithoutCompletingLiveness",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessLogicTest",
+        "test": "testValidBlinkTransitionToHeadShake",
+        "status": "PASS"
+      },
+      {
+        "class": "LivenessLogicTest",
+        "test": "testInitialStateAndStart",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "localListPrecheckAndNotAttendedFilterRecognizeIsoHistory",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "mixedExistingDuplicatesArePreservedWithoutAnotherInsert",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "localHistoryRejectsLocalRepeat",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "differentStudentIsIndependent",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "concurrentRequestsCommitExactlyOneRecord",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "differentSubjectIsIndependent",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "isoHistoryRejectsLocalRepeat",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "differentDayAllowsNewLocalRecord",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceDateRobolectricTest",
+        "test": "successfulInsertPreservesEveryExistingHistoryValueAndSchema",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "studentListUsesSameIdempotentWriterAndChecksResultId",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "managementRechecksEnrollmentAndPermissionAfterCapture",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "managementRejectsMissingOrMismatchedPendingIdentity",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "pendingIdentitySurvivesActivityRecreation",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "studentListPendingCameraIdentitySurvivesRecreationAndIsConsumedOnce",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalAttendanceRegressionRobolectricTest",
+        "test": "managementRejectsRepeatedCheckin",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalModelInitializationRobolectricTest",
+        "test": "modelInitializationFailureReturnsControlToForm",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalModelInitializationRobolectricTest",
+        "test": "nativeRuntimeLoadFailureReturnsControlToForm",
+        "status": "PASS"
+      },
+      {
+        "class": "LocalRegistrationRollbackRobolectricTest",
+        "test": "failedPhotoUpdateRollsBackDatabaseAndNewFileThenOfflineRetrySucceeds",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512DatabaseTest",
+        "test": "testStudentEntityWith512Embedding",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512DatabaseTest",
+        "test": "testMbf512EmbeddingConverterRoundTrip",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512DatabaseTest",
+        "test": "testMbf512CandidateDefensiveCopy",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "roomStores2048BytesAndPreservesBothModels",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "legacyIdentityStillProtectsFirstMbfEnrollment",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "legacyOwnerWithoutPhotoStillRejectsDuplicateAndUnverifiedUpgrade",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "upgrade24To25PreservesLegacyBusinessData",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "concurrentSameFaceRegistrationsCommitOnlyOneStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512LocalPersistenceRobolectricTest",
+        "test": "invalidMbfAndFailedEnrollmentNeverCommitPartialStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherRejectsInvalidQueryAndNullList",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "converterPreservesEveryFloatBit",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "legacy192ContractRemainsIndependent",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherExclusionAndTieAreDeterministic",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "candidateDefensivelyCopiesEmbedding",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "invalidVectorsAreRejectedConsistently",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherSelectsHighestAndPreservesMetadata",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "smallNormBoundaryAndExtremesRemainValid",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "littleEndianHasIndependentExpectedBytes",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherEmptyOrAllInvalidHasNoIdentity",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "cosineStaysFiniteAndBounded",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherRetainsBelowThresholdBestWithoutSuccess",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "thresholdUsesActualScoreWithoutToleranceForDecision",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "matcherSkipsInvalidCandidatesAndLegacyVectors",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "cosineDirectionsAndScales",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512RecognitionTest",
+        "test": "malformedBytesAreRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "MockCheckinAccessRobolectricTest",
+        "test": "superAdminMustConfirmRealAttendanceChanges",
+        "status": "PASS"
+      },
+      {
+        "class": "MockCheckinAccessRobolectricTest",
+        "test": "directLaunchWithoutSuperAdminIdentityIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "MockCheckinAccessRobolectricTest",
+        "test": "adminCanOpenDemoAfterConfirmingRealAttendanceChanges",
+        "status": "PASS"
+      },
+      {
+        "class": "MockCheckinAccessRobolectricTest",
+        "test": "teacherDemoShowsOnlyAssignedSubjects",
+        "status": "PASS"
+      },
+      {
+        "class": "MockCheckinTimeRobolectricTest",
+        "test": "acceptsOnlyRealClockTimes",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "teacherCanOpenGlobalStudentMenu",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "returningFromDestinationAllowsAnotherImmediateClick",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "cancelledStorageRequestDoesNotRequestPermissionAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "firstLoginUpdateOpensProfileOnOneClick",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "modernMenuNeverRequestsLegacyStoragePermission",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "teacherCanOpenDemoMenu",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "repeatedSubjectClicksOpenOnlyOneScreen",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "adminMenuIsHiddenForRegularAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "subjectMenuPassesSignedInEmail",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "allStudentsImportDoesNotInventSubjectId",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "cameraDenialDoesNotRequestPermissionAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "firstDestinationWinsWhenDifferentCardsAreClickedTogether",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "modernMenuNeverRequestsLegacyStoragePermission[29]",
+        "status": "PASS"
+      },
+      {
+        "class": "NavigationStateRobolectricTest",
+        "test": "legacyStorageDenialDoesNotRequestPermissionAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "ApiErrorTest",
+        "test": "unreadableBodiesGiveEmptyFields",
+        "status": "PASS"
+      },
+      {
+        "class": "ApiErrorTest",
+        "test": "readsNestedErrorResponse",
+        "status": "PASS"
+      },
+      {
+        "class": "ApiErrorTest",
+        "test": "responseHelpersUseEitherShape",
+        "status": "PASS"
+      },
+      {
+        "class": "ApiErrorTest",
+        "test": "readsFlatAuthErrorResponse",
+        "status": "PASS"
+      },
+      {
+        "class": "RecipientJsonTest",
+        "test": "readsContractRecordAndList",
+        "status": "PASS"
+      },
+      {
+        "class": "RecipientJsonTest",
+        "test": "buildsInputBody",
+        "status": "PASS"
+      },
+      {
+        "class": "ReportJobTest",
+        "test": "convertsAppDatesToContractFormat",
+        "status": "PASS"
+      },
+      {
+        "class": "ReportJobTest",
+        "test": "readsJobIdFromAcceptedReply",
+        "status": "PASS"
+      },
+      {
+        "class": "ReportJobTest",
+        "test": "mapsContractJobStatuses",
+        "status": "PASS"
+      },
+      {
+        "class": "PasswordResetLinkRobolectricTest",
+        "test": "serverRequestFailureResendAndDifferentEmailKeepGenericFeedback",
+        "status": "PASS"
+      },
+      {
+        "class": "PasswordResetLinkRobolectricTest",
+        "test": "serverSendsOnlyContractRequestsAndValidatesTokenAtPasswordSubmission",
+        "status": "PASS"
+      },
+      {
+        "class": "PasswordResetLinkRobolectricTest",
+        "test": "invalidLinkDoesNotRevokeValidResetLink",
+        "status": "PASS"
+      },
+      {
+        "class": "PortraitOrientationRobolectricTest",
+        "test": "everyAppScreenIsLockedToPortrait",
+        "status": "PASS"
+      },
+      {
+        "class": "QaRetestMod02Mod04RobolectricTest",
+        "test": "addStudentDialogMarksRequiredLabelsWithRedStar",
+        "status": "PASS"
+      },
+      {
+        "class": "QaRetestMod02Mod04RobolectricTest",
+        "test": "oldPlaintextCheckinPasswordsAreHashedOnce",
+        "status": "PASS"
+      },
+      {
+        "class": "QaRetestMod02Mod04RobolectricTest",
+        "test": "superAdminCanUnlockProfileFieldsButNotEmail",
+        "status": "PASS"
+      },
+      {
+        "class": "QaRetestMod02Mod04RobolectricTest",
+        "test": "adminEmailStaysReadOnlyWhileEditing",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "checkinRequiresExplicitValidMatchAndUsesOneUuidPerDay",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "onlineSuccessShowsLocalStyleReceiptForUploadedStudentAndTime",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "registrationKeepsFormAndExistingRowsOnErrorsAndRetries",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "registrationFromGlobalListRequiresASubject",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "offlineAndMissingPhotoShortCircuitBeforeRepository",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "teacherPicksOnlyOwnSubjectBeforeCameraAndSave",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "registrationSendsHashedPasswordAndShowsServerReason",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "failedLivenessWithoutPhotoShowsLivenessFeedbackAndAllowsRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "attendanceUploadsWithoutLocalReferenceAndNeverInsertsAnOnlineResult",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "rotationRetainsUploadAndDestroyCleansFileAfterCallback",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "serverBusyMismatchAndTimeoutHaveDistinctFeedback",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerFaceRequestRobolectricTest",
+        "test": "failedLivenessRejectsEvenAnAttachedPhotoAndDeletesIt",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "sameAccountLoginPreservesDomainDataAndCursor",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "adminLoginCachesHashWithoutOutbox",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "newServerPasswordWorksAndOldPasswordFails",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "expiredMeTokenDoesNotCreateSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "pendingAdminChangeBlocksCacheOverwrite",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "inconsistentIdentityDoesNotCreateSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "staleRefreshCannotOverwriteOrClearAnotherVerifiedSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "failedAdminOutboxAlsoBlocksOverwrite",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "sensitiveFailureIsAbsentFromLogcat",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "superAdminLoginKeepsServerRole",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "unknownRoleIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "networkFailureDoesNotLeakException",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "wrongPasswordDoesNotCreateAccountOrLeakError",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "destroyedActivityCannotPublishDelayedLogin",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "unsentStudentBlocksAccountSwitchUntilOldAccountCanSync",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "missingAccountIdIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "unknownScopeIsBlockedWithoutRemovingDomainRows",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "malformedResponseDoesNotCreateSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "accountSwitchReplacesOnlyFullySyncedCacheAndResetsCursor",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "unregisteredEmailIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "cacheConflictDoesNotCreateSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLoginRobolectricTest",
+        "test": "meFailurePreservesTokensAndData",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLogoutRobolectricTest",
+        "test": "logoutWithoutPendingChangesClearsSession",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLogoutRobolectricTest",
+        "test": "refreshStartedBeforeLogoutCannotRestoreTokens",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerLogoutRobolectricTest",
+        "test": "offlineLogoutDoesNotClearSessionOrPendingChanges",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentAvatarRefreshRobolectricTest",
+        "test": "remoteRemovalClearsThePreviouslyRenderedAvatar",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentAvatarRefreshRobolectricTest",
+        "test": "unavailableReplacementDoesNotLeaveTheOldAvatarVisible",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingPersistenceRobolectricTest",
+        "test": "utf8AndBomSurviveSqlitePushJsonAndPull",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingPersistenceRobolectricTest",
+        "test": "invalidFilesAndDirectBatchesNeverWriteOrEnqueueAnything",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "encodingErrorsTakePriorityOverSchemaErrorsAcrossReaderBuffers",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "replacementCharacterIsFatalEvenInHeaderOptionalOrMalformedRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "rejectsMalformedAndTruncatedUtf8AfterValidRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "preservesQuotedFieldParsingAndExistingNameNormalization",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "rejectsWindows1258BytesInsteadOfSilentlyReplacingThem",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvEncodingTest",
+        "test": "utf8AndBomPreserveAllVietnameseNames",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "tc04To06NormalizeOnlyParsedNameAndKeepHeaderMapping",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "rejectsEmptyFileAndMissingRequiredHeader",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "parserRejectsDuplicateIdsInSameFile",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "skipsBadRowsAndAcceptsHeaderOnly",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "readsSampleSchemaAndQuotedVietnameseName",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "rejectsInvalidEmailAndPhone",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "normalizesFormattedPhoneNumbers",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "countsMalformedAndMissingRequiredRowsWithoutDiscardingValidRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "exactMod4ExamplesAndPhysicalLineDiagnostics",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "rejectsDuplicateHeadersIgnoringCaseAndSpaces",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "malformedRowsAreNeverRepairedAndEmptyNormalizedNameIsRejected",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "acceptsDifferentStudentsWithTheSameName",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentCsvParserTest",
+        "test": "handlesBomReorderedColumnsAndOptionalPassword",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentFormValidationRobolectricTest",
+        "test": "invalidContactsSetErrorAndEditPasswordIsOptional",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentFormValidationRobolectricTest",
+        "test": "requiredLabelHasColoredStarOnlyWhenRequired",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentFormValidationRobolectricTest",
+        "test": "normalizesVisibleNameOnlyOnValidSubmissionAndRejectsEmptyResult",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentImportRepositoryRobolectricTest",
+        "test": "existingStudentEnrollmentRespectsPermissionAndPreservesStoredData",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentImportRepositoryRobolectricTest",
+        "test": "duplicateImportKeepsOriginalStudentAndPersistsValidRecord",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentListPaginationRobolectricTest",
+        "test": "rowsShowStudentCodeAndPageRange",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentListPaginationRobolectricTest",
+        "test": "pagingAndSearchCoverAllStudents",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentListPaginationRobolectricTest",
+        "test": "sameNamesAcrossPagesAreDistinctStudentsWithoutDuplicateRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentListPaginationRobolectricTest",
+        "test": "unchangedSubjectRefreshKeepsAdapterAndScroll",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentListPaginationRobolectricTest",
+        "test": "unchangedGlobalRefreshKeepsPageAndDoesNotNotify",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameFormRobolectricTest",
+        "test": "managementDialogStaysOpenAndDoesNotSaveSeparatorOnlyName",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameFormRobolectricTest",
+        "test": "addSaveCallbackPersistsNormalizedNameAndDisplaysIt",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameFormRobolectricTest",
+        "test": "addingRemovedStudentReenrollsWithoutOverwritingProfile",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "tc01Comma",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "tc09PreservesVietnameseCaseQuotesAndOtherUnicodeExactly",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "tc03RepeatedSeparatorsAndSpaces",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "tc02Semicolon",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "nullBlankOrSeparatorsOnlyBecomeEmptyAndAreInvalid",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNameNormalizerTest",
+        "test": "unicodeWhitespaceCollapsesAndNormalizationIsIdempotent",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNamePersistenceRobolectricTest",
+        "test": "emptyNormalizedNameRejectsInsertAndEditWithoutChangingRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNamePersistenceRobolectricTest",
+        "test": "tc01And08ManualCreateAndEditPreserveCredentialBiometricsAndEnrollment",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNamePersistenceRobolectricTest",
+        "test": "readingOrImportingAnExistingIdDoesNotNormalizeLegacyRows",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNamePersistenceRobolectricTest",
+        "test": "tc10SameNormalizedNameKeepsSeparateIdsAndDuplicateIdNeverOverwrites",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNavigationRobolectricTest",
+        "test": "csvPickerOpensDirectlyAndCancelReturnsToCaller",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNavigationRobolectricTest",
+        "test": "studentMenuOpensListOnSingleClick",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNavigationRobolectricTest",
+        "test": "successfulCsvImportReloadsStudentList",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNavigationRobolectricTest",
+        "test": "importButtonOpensCsvScreenWithSubject",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentNavigationRobolectricTest",
+        "test": "repeatedStudentMenuClicksOpenOnlyOneList",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentValidationTest",
+        "test": "contactPolicyIsOptionalAndTrimsOutsideWhitespace",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectAssignmentStateTest",
+        "test": "instructorIdMeansAssignedEvenWhenRemoteStatusIsStale",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectCsvHeaderRobolectricTest",
+        "test": "importingWrongSamplesDoesNotCreateSubjects",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectCsvHeaderRobolectricTest",
+        "test": "acceptsSubjectSamplesWithOptionalInstructor",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectCsvHeaderRobolectricTest",
+        "test": "rejectsAdminAndStudentSamples",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectCsvHeaderTest",
+        "test": "testMissingRequiredHeader",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectCsvHeaderTest",
+        "test": "testSwappedHeaderMapping",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectInstructorAssignmentRobolectricTest",
+        "test": "getAllInstructorsIncludesSuperAdminWhenNoAdminsExist",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectInstructorAssignmentRobolectricTest",
+        "test": "getAllInstructorsIncludesBothAdminAndSuperAdmin",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectInstructorAssignmentRobolectricTest",
+        "test": "assignAndUnassignInstructorWorksCorrectly",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testInvalidSubjectNameOnlySpecialChars",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testValidTimeSlot",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testInvalidTimeSlotGarbageOrOnlySpecialChars",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testInvalidSubjectNameEmptyOrBlank",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testValidSubjectName",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testInvalidSubjectIdWithSpecialChars",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testInvalidSubjectIdWithSpacesOrInvalidLength",
+        "status": "PASS"
+      },
+      {
+        "class": "SubjectValidationTest",
+        "test": "testValidSubjectId",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncApiFactoryTest",
+        "test": "test_CreateService_SameUrlAndToken_ShouldReturnCachedInstance",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncApiFactoryTest",
+        "test": "test_CreateService_WhenBaseUrlChanges_ShouldCreateNewService",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncApiFactoryTest",
+        "test": "test_NormalizeAndValidateBaseUrl_FormattingRules",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncApiFactoryTest",
+        "test": "test_CreateService_CalledBeforeInitialize_DoesNotReuseClientWithoutAuthenticator",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncHttpContractTest",
+        "test": "parsesStructuredBackendError",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncHttpContractTest",
+        "test": "pullUsesDocumentedCursorAndFlatResponse",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncHttpContractTest",
+        "test": "onlineFaceEndpointsSendMultipartImagesWithoutEmbeddings",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "legacyFaceRepairQueuesOnlyVectorAndResetsCursorWithoutLosingData",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "facePullPreservesExistingBlobForMissingNullAndInvalidVectors",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "adminPasswordIsSentOnlyWhenCreatedOrChanged",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "dateKeysSortAcrossMonthBoundary",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "facePullRollsBackBlobAndCursorWhenAnotherChangeCannotBeWritten",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "checkinPasswordSyncTransfersOnlyHashAndCanVerifyOnAnotherDevice",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "malformedCheckinHashIsOmittedFromPushAndIgnoredOnPull",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "facePullDefersWhileLocalStudentIsPendingOrFailed",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "facePullIgnoresVectorFieldsOnNonStudentChanges",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testApplyRemote_withException_resetsSuppressionFlag",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testApplyRemote_suppressesTriggers_noOutboxGenerated",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "facePullInsertsAndUpdatesFloat32BlobForOfflineMatching",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "checkinCredentialHashSurvivesSyncWithoutBeingHashedAgain",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testSubjectInsertAndUpdate_createsOutboxEntries",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testEnqueueAllForSync_isIdempotent",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "failedOutboxRowRetriesAfterBackoffAndPullSkipsOnlyConflictingRow",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "teacherPullAcceptsSubjectCreatedByAdminOutsideServerScope",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "enrollmentPullCreatesMissingStudentBeforeEnrollment",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testStudentUpdate_createsOutboxUpdate",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "legacySha256AdminHashIsNotHashedAgainDuringSync",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testStudentDelete_createsOutboxDelete",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "testStudentInsert_createsOutboxPending",
+        "status": "PASS"
+      },
+      {
+        "class": "DatabaseOutboxTriggerRobolectricTest",
+        "test": "subjectPullHandlesInstructorNotPresentInLocalPage",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "validVectorWithPhotoStoresSourceSha",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "decoderRejectsNonArrayAndNull",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "nullPhotoFieldsClearPhotoAndVector",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "validVectorIsStoredAndReadsBackExactly",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "absentVectorLeavesExistingOneUntouched",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "deletedPhotoClearsPhotoAndVector",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "rebuildQueueExtractorErrorKeepsStudentAndRetriesLater",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "changedPhotoWithoutValidVectorClearsOldVector",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "rebuildQueueWritesValidVectorAndDoesNotRollbackStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "Mbf512SyncPullTest",
+        "test": "malformedVectorsAreIgnoredWithoutFailingTheRow",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoCodecTest",
+        "test": "corruptOrOversizedImageCannotBecomeAnAvatar",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoCodecTest",
+        "test": "legacyAvatarRepairDoesNotTouchTheFaceVectorOrProfileFields",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoCodecTest",
+        "test": "receiverCachesImageWithStableBytesAndVersionedPath",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoCodecTest",
+        "test": "pullReplacesForeignPathAndDoesNotEnqueueAnotherUpload",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "explicitPhotoRemovalSurvivesTheActualHttpRequestConverter",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "deferredPhotoRemovalSurvivesPersistenceAndReplay",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "explicitRemovalClearsAvatarButOmittedFieldsPreserveIt",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "faceOnlyRecoveryDoesNotOverwriteAnExistingServerAvatar",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "malformedRemovalRollsBackThePullCursorAndKeepsAvatar",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "corruptLocalAvatarDoesNotBlockOtherStudentsAndCanBeRetried",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "clearingLocalPathProducesAnExplicitRemovalWithoutDevicePath",
+        "status": "PASS"
+      },
+      {
+        "class": "StudentPhotoLifecycleTest",
+        "test": "legacyRecoveryDoesNotResurrectAnAvatarExplicitlyDeletedOnTheServer",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerModeContractTest",
+        "test": "testMultipartHelperTextBody",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerModeContractTest",
+        "test": "testMultipartHelperNullFileReturnsNull",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerModeContractTest",
+        "test": "testCheckinFaceResponseCreatedDeserialization",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerModeContractTest",
+        "test": "testCheckinFaceResponseErrorDeserialization",
+        "status": "PASS"
+      },
+      {
+        "class": "ServerModeContractTest",
+        "test": "testCheckinFaceResponseSuccessDeserialization",
+        "status": "PASS"
+      },
+      {
+        "class": "StandaloneRegressionRobolectricTest",
+        "test": "testSyncManager_inStandaloneMode_returnsSkippedWithoutCallingApi",
+        "status": "PASS"
+      },
+      {
+        "class": "StandaloneRegressionRobolectricTest",
+        "test": "testStandaloneOfflineOperations_workCorrectly",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_CancelAllSync_WhenSyncManagerNotInitialized_ShouldNotCrash",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PushMultipleBatches_ShouldPushAllInBatches",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PushNetworkError_ShouldKeepAllItemsPendingWithoutFailingAny",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "pullPageLimitPreservesCursorAndRequestsContinuation",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_ApplyFailureInPage2_ShouldKeepSeqAtEndOfPage1",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_AbortMidPush_RemainingBatchesNeverSent_AndLockReleased",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_LogoutWhileIdle_DoesNotDiscardFirstSyncAfterNextLogin",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PullPagination_ShouldLoopUntilHasMoreIsFalse",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_IdempotentPull_ShouldProduceSameDatabaseStateWhenAppliedTwice",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_ServerWins_ShouldCancelPendingOutboxItemForSameUuid",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_InternalCrash_ShouldAlwaysReleaseLockAndNotRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_AbortCurrentSync_ThenSyncAgain_ShouldAbortFirstThenWorkNormally",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PoisonBatch_422ClientValidationError_ShouldIncreaseRetryAndEventuallyFail",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PushAllRejected_ShouldMarkAllFailedAndNotStallQueue",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_HttpErrorCodes_MappingVerification",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_Push401Unauthorized_ShouldNotPullAndReturnAuthError",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_MissingServerUrlOrToken_ShouldReturnSkippedNoConfig",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_SyncSuccess_NormalPushAndPull",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PullInfiniteLoopGuard_ShouldThrowAndReturnErrorWhenSeqDoesNotAdvance",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_PushPartialSuccess_ShouldOnlyMarkSyncedSuccessfulIds",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_StandaloneMode_ShouldReturnSkippedStandalone",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncManagerTest",
+        "test": "test_NullPushAndPullResponse_ShouldReturnServerError",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "oldStudentDeleteDoesNotRemoveRecreatedStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "deferredEnrollmentDeleteDoesNotRemoveReenrolledStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test4_NetworkError_PreservesPendingStatus_NoFalseFailures",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "oldEnrollmentDeleteDoesNotRemoveReenrolledStudent",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test5_ExponentialBackoff_And_MaxRetriesTransitionToFailed",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test7_IndependentContexts_UseIndependentDatabaseInstances",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test3_TriggerSuppression_RollsBackOnException",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test6_CursorLastSeq_AdvancesOnlyOnSuccessfulApply",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test1_LocalPendingChange_NotOverwrittenByPull_DeferredUntilSynced",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncStabilityAndConflictRobolectricTest",
+        "test": "test2_ApplyRemote_SuppressesTriggers_DoesNotCreateOutboxEntries",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncScopeRobolectricTest",
+        "test": "failedOutboxAlsoPreventsCacheDeletion",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncScopeRobolectricTest",
+        "test": "changedScopePreservesPendingOutboxAndBlocksStaleRoleUntilCacheCanReset",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_ValidationError_ShouldFailImmediatelyWithoutRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_ServerError_ShouldRetryUnderLimitAndFailAtLimit",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_AuthError_ShouldFailImmediatelyWithoutRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_Skipped_ShouldReturnSuccess",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_Success_ShouldReturnSuccess",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_InternalError_ShouldRetryWithLimit",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_NullResult_ShouldReturnSuccess",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_NetworkError_ShouldFailWhenMaxLimitReached",
+        "status": "PASS"
+      },
+      {
+        "class": "SyncWorkerTest",
+        "test": "testDecide_NetworkError_ShouldRetryUnderMaxLimit",
+        "status": "PASS"
+      },
+      {
+        "class": "TeacherCsvHeaderRobolectricTest",
+        "test": "rejectsStudentAndSubjectSamples",
+        "status": "PASS"
+      },
+      {
+        "class": "TeacherCsvHeaderRobolectricTest",
+        "test": "acceptsTeacherSampleAndOptionalColumns",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "preservesValidationAndDuplicateHeaders",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "hidesTechnicalDetailsAndHandlesMissingMessages",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "recoveryDistinguishesConfigurationDeliveryAndInvalidToken",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "recoveryRequiresHttp200AndStringMessage",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "recoveryHandlesContractValidationAndServerFailures",
+        "status": "PASS"
+      },
+      {
+        "class": "UserErrorMessagesTest",
+        "test": "emailErrorsFollowContractCodesInBothBodyShapes",
+        "status": "PASS"
+      },
+      {
+        "class": "VietnameseStringUtilsTest",
+        "test": "testContainsIgnoreCaseAndAccents",
+        "status": "PASS"
+      },
+      {
+        "class": "VietnameseStringUtilsTest",
+        "test": "testStripAccents",
+        "status": "PASS"
+      }
+    ]
+  },
+  "external_pass": [
+    "Điểm danh và nhận diện",
+    "Liveness",
+    "Vector 512D và 192D"
+  ]
+}

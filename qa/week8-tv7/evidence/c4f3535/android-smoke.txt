@@ -1,0 +1,7 @@
+﻿Starting: Intent { cmp=com.iritech.android.irissample.qa/com.iritech.irissample.LoginActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+TotalTime: 4338
+WaitTime: 4352
+Complete

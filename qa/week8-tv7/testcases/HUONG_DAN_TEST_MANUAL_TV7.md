@@ -1,5 +1,16 @@
 # Hướng dẫn test thủ công · Iris Attendance · Tuần 8 TV7
 
+## Galaxy A54, bản c4f3535 và server ngày 16/12/2026
+
+1. Mở **Iris Attendance QA**. Với Server Mode, vào **Cấu hình máy chủ**, chọn **Chế độ máy chủ**, nhập URL của lượt 16/12 và bấm **Kiểm tra kết nối**. Khi hiện HTTP 200, dùng tài khoản QA được cấp và đồng bộ. [Server QA Cloudflare](https://mysql-bare-storage-mpegs.trycloudflare.com/)
+2. Trong **Sinh viên**, dùng một mã QA mới và ảnh một khuôn mặt đã được phép dùng. Đăng ký vào lớp `TV7QADEC16` rồi xác nhận mở lại hồ sơ đúng mã và đúng lớp. Thử mã trùng. Dùng một mã khác và ảnh thứ hai của cùng người để kiểm ca trùng khuôn mặt. Kỳ vọng server trả cảnh báo và hồ sơ trùng không xuất hiện.
+3. Với Technical Note 01, dùng hồ sơ QA có ảnh trên server nhưng chưa có vector trên thiết bị. Ghi trạng thái trước Pull, đồng bộ ảnh, kiểm tra Room bằng Database Inspector để xác nhận ảnh đúng mã, vector đủ 512 số float32 và nguồn ảnh tương ứng. Sau đó chọn **Chế độ độc lập**, tắt Wi-Fi và dữ liệu di động, điểm danh bằng người phù hợp, rồi thử lại cùng lớp và ngày. Kỳ vọng giữ một lượt và đúng giờ đầu khi mở lại app.
+4. Trên Server Mode, kiểm tra cùng mã sinh viên trong danh sách điểm danh, API và PostgreSQL. Ghi mã môn, ngày, giờ và số dòng. Trên Standalone, mở lại app sau lượt thử để xác nhận bản ghi còn trong SQLite. Ghi kết quả và đường dẫn bằng chứng vào Excel Quy trình Test.
+
+Mục điểm danh, liveness và vector đã PASS theo xác nhận kiểm thử riêng của người dùng. Các bước trên dùng để bổ sung bằng chứng tích hợp cho đúng bản Android và server của lượt 16/12.
+
+## Hướng dẫn theo baseline trước
+
 Áp dụng cho 39 ca được gửi, trên baseline `6e029fe` / `2.1.0` / `2020127`. Mỗi ca bên dưới có thao tác và kết quả cần kiểm tra.
 
 ## Chuẩn bị một lần

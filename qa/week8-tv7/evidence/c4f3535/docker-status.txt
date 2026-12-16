@@ -1,0 +1,5 @@
+﻿iritv7dec16-face-service-1 Up 2 minutes 8000/tcp
+iritv7dec16-worker-1 Up 3 minutes 
+iritv7dec16-api-1 Up 3 minutes (healthy) 127.0.0.1:15162->5000/tcp
+iritv7dec16-redis-1 Up 4 minutes (healthy) 6379/tcp
+iritv7dec16-postgres-1 Up 4 minutes (healthy) 5432/tcp

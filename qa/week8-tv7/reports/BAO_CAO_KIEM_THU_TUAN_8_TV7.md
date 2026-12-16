@@ -1,5 +1,42 @@
 # Báo cáo kiểm thử tuần 8 · TV7
 
+## Kết quả ngày 16/12/2026 trên Galaxy A54
+
+Backend Flask và Face Service chạy từ bản sao của `Project_HKDN-main` trong Docker QA cô lập. Link được gửi trước lượt Server Mode để nhóm dùng cùng môi trường. Bản Android `2.1.0-qa` (2020127) được build từ `c4f35358888f271ef13b544d3b7859b1bf113339` trên nhánh `test/week8-tv7-integration-regression`. APK cài trên Samsung Galaxy A54 SM-A546E, Android 17, khớp SHA-256 với APK vừa build. PostgreSQL dùng pgvector 0.8.7 trong stack QA. [Server QA Cloudflare](https://mysql-bare-storage-mpegs.trycloudflare.com/) · [APK và thiết bị](../evidence/c4f3535/android-info.txt) · [Môi trường Docker](../evidence/c4f3535/docker-status.txt) · [Migration và kiểm tra quan hệ](../evidence/c4f3535/postgresql-relations.txt)
+
+| Lượt kiểm thử | PASS | FAIL | Bỏ qua | Phạm vi |
+| --- | ---: | ---: | ---: | --- |
+| Server Mode trên A54 | 9 | 0 | 0 | CRUD và đồng bộ, cài đặt kết nối, đăng ký và validation, JWT/refresh, đối chiếu điểm danh, lỗi mạng và hai lần xác nhận phục hồi. |
+| Standalone và hồi quy trên A54 | 40 | 1 | 1 | Form, CSV, Room/SQLite, rollback, outbox, backup, điểm danh Local và migration mật khẩu. Ca ảnh legacy thiếu ảnh khuôn mặt được phép. |
+| JVM/Robolectric trên commit hiện tại | 458 | 0 | 0 | 85 lớp, gồm anti-spoof crop, trùng mặt giữa vai trò, hồ sơ, phân quyền, import, vòng đời ảnh và đồng bộ. |
+
+Các con số trên đếm lượt chạy kỹ thuật. Trạng thái từng Test Case, gồm các phần còn BLOCKED hoặc mới xác minh một phần, nằm trong tab **Kết quả 16-12 c4f3535**. Ba nhóm **điểm danh và nhận diện, liveness, vector 512D/192D** được ghi **PASS theo xác nhận người dùng đã kiểm thử riêng**. [Ma trận kết quả và bằng chứng](../evidence/c4f3535/results.json)
+
+### Server Mode và dữ liệu PostgreSQL
+
+- **TV1 đăng ký.** Trên A54, nút **Kiểm tra kết nối** hiện `HTTP 200`. Tạo hồ sơ JSON trả `201`, GET lại đúng mã, mã trùng trả `409 STUDENT_CONFLICT`, thiếu mã trả `422 VALIDATION_ERROR`. Multipart với ảnh hỏng trả `400 INVALID_PHOTO`. GET sau ca ảnh hỏng xác nhận hồ sơ chưa được tạo. [Log Server Mode](../evidence/c4f3535/android-server-contract.txt)
+- **TV1 lỗi kết nối.** Token hết hạn trả `401`, refresh trả `200`, và gọi lại `/auth/me` bằng access token mới đạt. A54 tắt Wi-Fi/dữ liệu báo `UnknownHostException`. API QA tạm ngừng phản hồi tạo `SocketTimeoutException`. Sau mỗi lần khôi phục, A54 gọi health và nút Kiểm tra kết nối đều trả `200`. [Mất mạng](../evidence/c4f3535/android-network-off.txt) · [API không phản hồi](../evidence/c4f3535/android-server-unresponsive.txt) · [API sau phục hồi](../evidence/c4f3535/android-server-restored.txt)
+- **TV2 đồng bộ.** Hai database Android cô lập trên A54 Push/Pull qua cùng Cloudflare. Tạo, sửa và xóa hồ sơ fixture được quan sát từ phía nhận. Hai outbox hết thay đổi chờ gửi tại cuối ca. [Log Push/Pull](../evidence/c4f3535/android-server-sync.txt)
+- **Dữ liệu điểm danh.** API ghi lượt lớp `TV7QADEC16` ngày `2026-12-16`, giờ `07:37:02`. Gửi lại cùng UUID trả `200` và danh sách API còn đúng một lượt. Android Pull về SQLite đúng mã sinh viên, lớp, ngày và giờ. Truy vấn PostgreSQL chỉ đọc xác nhận một hàng, một UUID và 0 liên kết thiếu với sinh viên, lớp hoặc ghi danh. Bản ghi được tạo bằng fixture qua API để đối chiếu dữ liệu. [API và SQLite trên A54](../evidence/c4f3535/android-server-contract.txt) · [PostgreSQL đối chiếu](../evidence/c4f3535/postgresql-relations.txt)
+
+### Standalone, SQLite và bug retest
+
+- A54 ghi lượt đầu, từ chối lượt trùng, giữ đúng giờ đầu và ghi danh sau khi đóng rồi mở lại SQLite. `PRAGMA integrity_check` trả `ok`, `foreign_key_check` không có vi phạm. `SyncManager` trả `SKIPPED_STANDALONE` với 0 Push và 0 Pull. Các ca Room riêng kiểm tra bảo toàn dữ liệu khi nâng phiên bản, rollback và outbox. [Kiểm tra SQLite chuyên sâu](../evidence/c4f3535/android-standalone-database.txt) · [Suite hồi quy Android](../evidence/c4f3535/android-standalone.txt)
+- **`MOD04-FUNCT-064` vẫn FAIL.** Fixture SQLite legacy có mật khẩu bắt đầu bằng `$` cho kết quả `migrated=0`, vẫn ở dạng thô và xác minh thất bại. Mẫu đối chứng dùng mật khẩu legacy thông thường PASS. Bug được mở lại cho đầu mối Android. [Retest migration](../evidence/c4f3535/android-standalone-database.txt)
+- Retest đã đạt các lỗi email/số điện thoại sinh viên, CSV giữ dấu phẩy, email Admin chỉ đọc, và hai mã lỗi đăng ký `409`/`422`. TV1 có bằng chứng từ URL Cloudflare mới. TV2 có log đối chiếu CRUD và dữ liệu để nhóm kiểm lại khi có thay đổi. [Hồi quy A54](../evidence/c4f3535/android-standalone.txt) · [Contract trên A54](../evidence/c4f3535/android-server-contract.txt)
+
+### Benchmark và phạm vi hoàn tất
+
+- Backend Face Service trả `HTTP 200`. Model MBF512 dùng đúng checksum trong handover của `Project_HKDN-main` và được ONNX Runtime nạp trong container QA. Native Android đã kiểm tra vector 512D với ảnh màu fixture. Ca đăng ký multipart với ảnh khuôn mặt hợp lệ, trùng mặt với ảnh khác và Technical Note 01 trên URL mới vẫn cần ảnh QA được phép. [Face Service](../evidence/c4f3535/face-service-health.txt) · [MBF512 trên server](../evidence/c4f3535/face-mbf-readiness.txt)
+- Benchmark có sẵn của Face Service trên tập con 200 ảnh WIDER FACE ghi RetinaFace và SCRFD lần lượt có P50 tổng `392,74 ms` và `141,19 ms`, P95 `467,98 ms` và `184,59 ms`. Đây là số liệu detector do backend cung cấp. JVM microbenchmark cosine 192D lịch sử trên Windows có P50 `1,0 µs` ở hai nhóm mẫu. Chưa có phép đo mới hai điện thoại cho latency 192D/512D, liveness, RAM, CPU và độ chính xác end-to-end. [Benchmark detector](../evidence/c4f3535/backend-benchmark-comparison.csv) · [Microbenchmark lịch sử](../evidence/build/W8-TV7_BENCH_run01_jvm_cosine.txt)
+- Final Manual trên A54 ưu tiên đăng ký ảnh có phép và ca trùng mặt trên Server Mode. Với Technical Note 01, dùng hồ sơ chưa có vector trên máy, Pull ảnh, đối chiếu nguồn ảnh và kích thước 512D trong Room, rồi chuyển Standalone và điểm danh khi mất mạng. [Hướng dẫn chạy trực tiếp](../testcases/HUONG_DAN_TEST_MANUAL_TV7.md)
+
+### Tóm tắt để điền sheet
+
+TV7, 16/12/2026, bản `c4f3535` trên Galaxy A54. Server Mode 9/9 PASS trên Cloudflare từ `Project_HKDN-main`. Standalone 40 PASS, 1 FAIL, 1 SKIPPED. JVM 458 PASS. SQLite và PostgreSQL đối chiếu đạt cho bản ghi điểm danh fixture. Điểm danh, liveness và vector 512D/192D PASS theo xác nhận kiểm thử riêng. Mở lại `MOD04-FUNCT-064` cho mật khẩu legacy bắt đầu bằng `$`. Ca đăng ký/trùng mặt thật qua server mới còn chờ ảnh QA được phép.
+
+## Lịch sử baseline trước
+
 **Baseline** test/week8-tv7-integration-regression · 6e029fe95cb3b9739bbcd5f667cd97d1104f9738 · app 2.1.0 / build 2020127.
 
 Ngày 12/12/2026 (UTC+7). Người phụ trách manual là Nguyễn Ngọc Thanh Nhi. Automation và báo cáo bằng chứng do TV7/Codex thực hiện.

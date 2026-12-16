@@ -1,0 +1,17 @@
+﻿[
+    {
+        "path":  "health",
+        "http":  200,
+        "healthy":  true
+    },
+    {
+        "path":  "api/v1/health",
+        "http":  200,
+        "healthy":  true
+    },
+    {
+        "path":  "openapi.json",
+        "http":  200,
+        "healthy":  true
+    }
+]

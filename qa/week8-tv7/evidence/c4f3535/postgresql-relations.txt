@@ -1,0 +1,17 @@
+﻿BEGIN
+       migration        
+------------------------
+ 20261210_collaboration
+(1 row)
+
+ subject_id | checkin_date | checkin_time | rows | uuids 
+------------+--------------+--------------+------+-------
+ TV7QADEC16 | 2026-12-16   | 07:37:02     |    1 |     1
+(1 row)
+
+ missing_student | missing_subject | missing_enrollment 
+-----------------+-----------------+--------------------
+               0 |               0 |                  0
+(1 row)
+
+COMMIT

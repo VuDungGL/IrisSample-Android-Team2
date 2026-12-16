@@ -1,0 +1,3 @@
+﻿MBF model hash verified against Project_HKDN-main handover
+input_shape: ['None', 3, 112, 112]
+output_shape: [1, 512]

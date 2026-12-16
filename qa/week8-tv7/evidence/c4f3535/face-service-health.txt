@@ -1,0 +1,2 @@
+﻿200
+{"status":"ok","dim":512,"detector":"retinaface","threshold":0.4,"stored_vectors":0}

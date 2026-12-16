@@ -1,0 +1,12 @@
+﻿BEGIN
+    db     | pgvector 
+-----------+----------
+ tv7_dec16 | 0.8.7
+(1 row)
+
+ checkin_date | checkin_time | subject_id | rows 
+--------------+--------------+------------+------
+ 2026-12-16   | 07:37:02     | TV7QADEC16 |    1
+(1 row)
+
+COMMIT

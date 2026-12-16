@@ -1,0 +1,72 @@
+﻿INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+com.iritech.irissample.Tv7DatabaseDeviceTest:
+INSTRUMENTATION_STATUS: test=standaloneAttendancePersistsAndSkipsServer
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=standaloneAttendancePersistsAndSkipsServer
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=legacyCredentialStartingWithDollarMigrates
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: migrated=0, stillPlaintext=true, verifies=false
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.verifyMigration(Tv7DatabaseDeviceTest.java:121)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.legacyCredentialStartingWithDollarMigrates(Tv7DatabaseDeviceTest.java:101)
+
+INSTRUMENTATION_STATUS: stream=
+Error in legacyCredentialStartingWithDollarMigrates(com.iritech.irissample.Tv7DatabaseDeviceTest):
+java.lang.AssertionError: migrated=0, stillPlaintext=true, verifies=false
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.verifyMigration(Tv7DatabaseDeviceTest.java:121)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.legacyCredentialStartingWithDollarMigrates(Tv7DatabaseDeviceTest.java:101)
+
+INSTRUMENTATION_STATUS: test=legacyCredentialStartingWithDollarMigrates
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=legacyPlaintextCredentialMigrates
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.iritech.irissample.Tv7DatabaseDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=legacyPlaintextCredentialMigrates
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 11,036
+There was 1 failure:
+1) legacyCredentialStartingWithDollarMigrates(com.iritech.irissample.Tv7DatabaseDeviceTest)
+java.lang.AssertionError: migrated=0, stillPlaintext=true, verifies=false
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.verifyMigration(Tv7DatabaseDeviceTest.java:121)
+	at com.iritech.irissample.Tv7DatabaseDeviceTest.legacyCredentialStartingWithDollarMigrates(Tv7DatabaseDeviceTest.java:101)
+
+FAILURES!!!
+Tests run: 3,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

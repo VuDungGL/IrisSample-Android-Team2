@@ -1,0 +1,2 @@
+﻿Wifi and mobile settings restored
+Only iritv7dec16-api-1 paused and resumed

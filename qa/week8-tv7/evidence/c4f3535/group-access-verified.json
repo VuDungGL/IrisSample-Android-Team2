@@ -1,0 +1,5 @@
+﻿{
+    "endpoint":  "https://mysql-bare-storage-mpegs.trycloudflare.com/",
+    "qa_subject_http":  200,
+    "role":  "ADMIN"
+}

@@ -129,5 +129,51 @@ public class ClassAccountsRobolectricTest {
         assertTrue(ClassAccountsActivity.reason("EMAIL_TAKEN").contains("trùng"));
         assertTrue(ClassAccountsActivity.reason("ALREADY_HAS_ACCOUNT").contains("đã có tài khoản"));
         assertFalse(ClassAccountsActivity.reason("untrusted").contains("untrusted"));
+        assertTrue(ClassAccountsActivity.reason("FORBIDDEN").contains("quyền"));
+        assertTrue(ClassAccountsActivity.reason("PROVISION_FAILED").contains("tải lại"));
+        assertFalse(ClassAccountsActivity.reason(null).isEmpty());
+    }
+
+    @Test public void lecturerIsDeniedClassAccountsInServerMode() {
+        DatabaseHelper db = DatabaseHelper.getInstance(context);
+        assertTrue(db.insertAdmin("lecturer@example.invalid", "test-password", "GV", "", "", "", null, "", "GV1"));
+        String lecturerId = db.getAdminIdByEmail("lecturer@example.invalid");
+        assertTrue(db.createSubject("C2", "Toán", null, lecturerId, lecturerId) > 0);
+        AccessPolicy.signIn("lecturer@example.invalid");
+        assertTrue(QrAttendanceActivity.available(context, "C2"));
+        assertTrue(TermApi.allowed(context, "C2", false));
+        assertFalse(TermApi.allowed(context, "C2", true));
+        Intent intent = TermApi.intent(context, "C2", true).setClass(context, Screen.class);
+        ActivityController<Screen> controller = Robolectric.buildActivity(Screen.class, intent).create();
+        assertTrue(controller.get().isFinishing());
+        controller.destroy();
+    }
+
+    @Test public void nullJsonFieldsDuplicatesAndNotFoundMessagesAreHandledCleanly() throws Exception {
+        JSONObject created = new JSONObject().put("student_id", "S1").put("full_name", JSONObject.NULL)
+                .put("email", "an@example.invalid").put("temporary_password", "PASS123456");
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        ClassAccountsActivity.writeCsv(stream, new JSONArray().put(created));
+        assertEquals("\uFEFFstudent_id,full_name,email,temporary_password\r\n"
+                + "S1,,an@example.invalid,PASS123456\r\n", stream.toString("UTF-8"));
+
+        ActivityController<Screen> controller = screen().setup();
+        Screen activity = controller.get();
+        activity.render(new JSONObject().put("created", new JSONArray().put(created)).put("skipped", new JSONArray()), true);
+        TextView title = activity.findViewById(R.id.studentRowTitle);
+        assertEquals("S1", title.getText().toString());
+        assertFalse(title.isSaveEnabled());
+        controller.pause().stop().destroy();
+
+        JSONArray missing = new JSONArray()
+                .put(new JSONObject().put("student_id", JSONObject.NULL).put("problem", JSONObject.NULL))
+                .put(new JSONObject().put("student_id", "S1").put("problem", JSONObject.NULL))
+                .put(new JSONObject().put("student_id", "S1").put("problem", JSONObject.NULL));
+        JSONArray ids = ClassAccountsActivity.eligible(missing);
+        assertEquals(1, ids.length());
+        assertEquals("S1", ids.getString(0));
+
+        assertTrue(TermApi.message("NOT_FOUND").contains("Không tìm thấy môn học"));
+        assertTrue(TermApi.message("REQUEST_NOT_FOUND").contains("hết hạn"));
     }
 }

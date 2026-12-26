@@ -130,6 +130,7 @@ public class StudentListActivity extends AppCompatActivity {
     private AndroidSyncPrefs syncPrefs;
     private ServerFaceRequest onlineRequest;
     private String pendingOnlineStudentId;
+    private androidx.appcompat.app.AlertDialog courseMenu;
 
     // Bộ lắng nghe sự kiện dùng chung tối ưu
     private final StudentAdapter.OnStudentActionListener mStudentActionListener = new StudentAdapter.OnStudentActionListener() {
@@ -190,7 +191,9 @@ public class StudentListActivity extends AppCompatActivity {
     }
 
     private void showCourseMenu() {
-        if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
+        if (courseMenu != null && courseMenu.isShowing()) return;
+        if (!AccessPolicy.matchesIntentEmail(getIntent())
+                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
         boolean online = syncPrefs.isServerMode();
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -222,19 +225,22 @@ public class StudentListActivity extends AppCompatActivity {
                 this, android.R.layout.simple_list_item_1, labels);
         androidx.appcompat.app.AlertDialog options = new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.course_more).setAdapter(menu, (dialog, which) -> {
-                    if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)
+                    if (!AccessPolicy.matchesIntentEmail(getIntent())
+                            || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)
                             || online != syncPrefs.isServerMode()) return;
                     actions.get(which).run();
                 }).show();
-        if (review) {
-            okhttp3.Call count = TermApi.request(this, currentSubjectId, "face-requests", null, (data, error) -> {
-                if (isDestroyed() || isFinishing() || !options.isShowing()) return;
-                org.json.JSONArray items = data == null ? null : data.optJSONArray("items");
-                labels.set(reviewIndex, items == null ? "Duyệt khuôn mặt" : "Duyệt khuôn mặt (" + items.length() + ")");
-                menu.notifyDataSetChanged();
-            });
-            options.setOnDismissListener(dialog -> { if (count != null) count.cancel(); });
-        }
+        courseMenu = options;
+        okhttp3.Call count = !review ? null : TermApi.request(this, currentSubjectId, "face-requests", null, (data, error) -> {
+            if (isDestroyed() || isFinishing() || !options.isShowing()) return;
+            org.json.JSONArray items = data == null ? null : data.optJSONArray("items");
+            labels.set(reviewIndex, items == null ? "Duyệt khuôn mặt" : "Duyệt khuôn mặt (" + items.length() + ")");
+            menu.notifyDataSetChanged();
+        });
+        options.setOnDismissListener(dialog -> {
+            if (courseMenu == options) courseMenu = null;
+            if (count != null) count.cancel();
+        });
     }
 
     private void openTermScreen(boolean accounts) {
@@ -1426,6 +1432,10 @@ public class StudentListActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (courseMenu != null) {
+            courseMenu.dismiss();
+            courseMenu = null;
+        }
         if (adapter != null) adapter.close();
         attendanceWorker.shutdown();
         super.onDestroy();

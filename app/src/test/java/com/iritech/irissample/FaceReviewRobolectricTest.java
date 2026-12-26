@@ -148,17 +148,34 @@ public class FaceReviewRobolectricTest {
         assertTrue(launch().isFinishing());
     }
 
+    @Test public void studentSessionCannotOpenReview() {
+        clear();
+        prefs.setServerMode(true);
+        prefs.setServerUrl("http://127.0.0.1:1/");
+        com.iritech.irissample.auth.StudentIdentity student = new com.iritech.irissample.auth.StudentIdentity();
+        student.accountId = "A1";
+        student.studentId = "S1";
+        student.email = "student@example.invalid";
+        student.fullName = "Nguyễn Minh An";
+        student.role = "STUDENT";
+        StudentSession.login(context, student, "fixture", "fixture", () -> true);
+        assertTrue(launch().isFinishing());
+    }
+
     @Test public void resultExplainsFailuresWithoutEchoingUnknownCodes() throws Exception {
         JSONObject data = new JSONObject().put("approved", new JSONArray().put("S1"))
                 .put("rejected", new JSONArray()).put("failed", new JSONArray()
                         .put(new JSONObject().put("student_id", "S2").put("reason", "FACE_DUPLICATE"))
-                        .put(new JSONObject().put("student_id", "S3").put("reason", "PRIVATE_DETAIL")));
+                        .put(new JSONObject().put("student_id", "S3").put("reason", "PRIVATE_DETAIL"))
+                        .put(new JSONObject().put("student_id", "S4").put("reason", JSONObject.NULL)));
         String message = FaceReviewActivity.result(data);
         assertTrue(message.contains("Đã duyệt 1"));
         assertTrue(message.contains("S2"));
         assertTrue(message.contains("người khác"));
         assertTrue(message.contains("S3"));
+        assertTrue(message.contains("S4"));
         assertFalse(message.contains("PRIVATE_DETAIL"));
+        assertFalse(message.contains("null"));
         assertTrue(FaceReviewActivity.reason("FACE_ALREADY_REGISTERED").contains("giữ nguyên"));
     }
 }

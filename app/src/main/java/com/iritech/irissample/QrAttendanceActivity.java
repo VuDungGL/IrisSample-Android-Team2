@@ -64,7 +64,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         AndroidSyncPrefs prefs = new AndroidSyncPrefs(context);
         return !TextUtils.isEmpty(subjectId) && prefs.isServerMode()
                 && !prefs.isAccountTransitionPending() && !prefs.isScopeInvalid()
-                && !TextUtils.isEmpty(prefs.getAuthToken())
+                && !TextUtils.isEmpty(prefs.getAuthToken().trim())
                 && AccessPolicy.can(DatabaseHelper.getInstance(context), AccessPolicy.Action.ATTENDANCE, subjectId);
     }
 
@@ -109,10 +109,12 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         head.addView(ring, dp(78), dp(78));
         int ink = CourseTone.forSubject(subjectId).paint(head, ring);
         title = line(labels);
+        title.setMaxLines(2);
         title.setTextSize(19);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(ink);
         count = line(labels);
+        count.setMaxLines(2);
         count.setTextSize(14);
         count.setTextColor(ink);
         qr = new QrView(this);
@@ -180,6 +182,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     private void load() {
         if (closing || !allowed()) return;
         timer.removeCallbacks(poll);
+        if (request != null) { request.cancel(); request = null; }
         retry.setVisibility(View.GONE);
         if (card.getVisibility() != View.VISIBLE) status.setText("Đang tải mã QR…");
         int version = ++requestVersion;
@@ -246,8 +249,11 @@ public final class QrAttendanceActivity extends AppCompatActivity {
             if (student != null) names[i].setText(student.optString("checkin_time")
                     + "   " + student.optString("full_name"));
         }
-        period = data.optInt("rotate_seconds", 15);
-        rotateAt = SystemClock.elapsedRealtime() + Math.round(data.optDouble("refresh_in", period) * 1000);
+        int rotate = data.optInt("rotate_seconds", 15);
+        period = rotate > 0 ? rotate : 15;
+        double refresh = data.optDouble("refresh_in", period);
+        if (Double.isNaN(refresh) || Double.isInfinite(refresh) || refresh < 0) refresh = period;
+        rotateAt = SystemClock.elapsedRealtime() + Math.round(refresh * 1000);
         timer.removeCallbacks(tick);
         countDown();
     }
@@ -270,7 +276,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         // Closing is an explicit user action. Let it complete even if the screen goes away.
         QrApi.close(this, sessionId, (data, error, attempts) -> {
             closing = false;
-            if ("QR_CLOSED".equals(error) || error == null && data.optBoolean("closed")) {
+            if ("QR_CLOSED".equals(error) || error == null && data != null && data.optBoolean("closed")) {
                 done("Đã kết thúc điểm danh.");
             } else if (allowed()) {
                 close.setEnabled(true);

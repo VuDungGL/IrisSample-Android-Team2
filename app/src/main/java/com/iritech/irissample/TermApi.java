@@ -68,9 +68,11 @@ final class TermApi {
     }
 
     static Call photo(Context context, String path, Photo callback) {
-        String[] parts = path.split("/");
+        String[] parts = path == null ? new String[0] : path.split("/");
+        String requestId = parts.length == 5 ? Uri.decode(parts[3]) : "";
         if (parts.length != 5 || !"subjects".equals(parts[0]) || !"face-requests".equals(parts[2])
-                || !"photo".equals(parts[4]) || ".".equals(Uri.decode(parts[3])) || "..".equals(Uri.decode(parts[3]))) {
+                || !"photo".equals(parts[4]) || requestId.trim().isEmpty()
+                || ".".equals(requestId) || "..".equals(requestId)) {
             MAIN.post(() -> callback.done(null, "INVALID_RESPONSE"));
             return null;
         }
@@ -104,8 +106,12 @@ final class TermApi {
         call.enqueue(new okhttp3.Callback() {
             private void deliver(JSONObject data, Bitmap image, String error) {
                 MAIN.post(() -> {
-                    if (call.isCanceled()) return;
+                    if (call.isCanceled()) {
+                        if (image != null) image.recycle();
+                        return;
+                    }
                     boolean valid = actor.sameIdentity() && allowed(app, subject, accounts);
+                    if (!valid && image != null) image.recycle();
                     String code = valid ? error : "FORBIDDEN";
                     if (photo != null) photo.done(valid ? image : null, code);
                     else json.done(valid ? data : null, code);
@@ -156,7 +162,9 @@ final class TermApi {
             case "NETWORK": return "Mất kết nối với máy chủ. Hãy kiểm tra mạng rồi tải lại danh sách.";
             case "FORBIDDEN": return "Bạn không có quyền thực hiện thao tác này trong lớp.";
             case "UNAUTHORIZED": return "Phiên làm việc đã hết hạn. Hãy đăng nhập lại.";
+            case "NOT_FOUND":
             case "SUBJECT_NOT_FOUND": return "Không tìm thấy môn học. Hãy đồng bộ lại danh sách môn.";
+            case "REQUEST_NOT_FOUND": return "Yêu cầu đã hết hạn hoặc đã được xử lý.";
             case "INVALID_PHOTO": return "Không đọc được ảnh. Hãy tải lại ảnh trước khi duyệt.";
             case "RATE_LIMIT": return "Bạn thao tác quá nhanh. Hãy thử lại sau ít phút.";
             case "SERVICE_UNAVAILABLE": return "Máy chủ đang bận. Hãy kiểm tra lại danh sách sau ít phút.";

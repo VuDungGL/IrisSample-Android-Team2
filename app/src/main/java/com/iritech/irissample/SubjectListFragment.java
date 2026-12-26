@@ -393,6 +393,10 @@ public class SubjectListFragment extends Fragment {
     }
 
     private void showSubjectMenu(SubjectWithSchedules subject, View anchor) {
+        if (!hasScreenAccess()) {
+            AppNotice.makeText(requireContext(), R.string.subject_access_changed, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!"SUPER_ADMIN".equals(currentRole)
                 && !dbHelper.isSubjectOwnedByAdmin(subject.getSubjectId(), currentAdminId)) {
             AppNotice.makeText(requireContext(), "Bạn không có quyền chỉnh sửa môn học này", Toast.LENGTH_SHORT).show();
@@ -410,7 +414,7 @@ public class SubjectListFragment extends Fragment {
                 canAccessSubject(subject, AccessPolicy.Action.SUBJECT_VIEW)
                         && TermApi.allowed(requireContext(), subject.getSubjectId(), true));
         MenuItem assign = popup.getMenu().findItem(R.id.action_assign_instructor);
-        if (assign != null) assign.setVisible("SUPER_ADMIN".equals(currentRole));
+        if (assign != null) assign.setVisible(canAccessSubject(subject, AccessPolicy.Action.ADMIN_MANAGE));
         popup.getMenu().findItem(R.id.action_new_term).setVisible(!DemoData.SUBJECT_ID.equals(subject.getSubjectId()));
         popup.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_class_accounts) {

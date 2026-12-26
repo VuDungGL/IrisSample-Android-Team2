@@ -131,6 +131,7 @@ public class QrFlowRobolectricTest {
         error(410, "QR_EXPIRED", "quét mã mới");
         error(403, "NOT_ENROLLED", "kiểm tra danh sách");
         error(409, "NOT_CLASS_TIME", "lịch học");
+        assertTrue(QrApi.message("NOT_CLASS_TIME", -1).contains("15 phút"));
         error(409, "FACE_NOT_REGISTERED", "đăng ký");
         error(429, "TOO_MANY_ATTEMPTS", "quá nhiều lần");
         error(410, "TICKET_EXPIRED", "quét lại");
@@ -144,6 +145,8 @@ public class QrFlowRobolectricTest {
         assertError(503, "{}", "SERVICE_UNAVAILABLE", -1);
         assertError(401, "{}", "UNAUTHORIZED", -1);
         assertError(200, "malformed", "INVALID_RESPONSE", -1);
+        assertError(200, null, "INVALID_RESPONSE", -1);
+        assertFalse(QrApi.message(null, -1).isEmpty());
     }
 
     private static void error(int status, String code, String hint) {
@@ -314,6 +317,7 @@ public class QrFlowRobolectricTest {
         AppCompatDelegate.setDefaultNightMode(night ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
         Scan scan = scanned();
         assertNotNull(find(scan.findViewById(android.R.id.content), "Cơ sở dữ liệu"));
+        assertTrue(find(scan.findViewById(android.R.id.content), "Xác minh khuôn mặt").getMaxLines() > 1);
         save(scan, night, "scan-result");
         QrScanActivity.Flow flow = new ViewModelProvider(scan).get(QrScanActivity.Flow.class);
         flow.success(parsed(201, SUCCESS));
@@ -338,6 +342,8 @@ public class QrFlowRobolectricTest {
         save(lecturer, night, "qr");
         View screen = lecturer.findViewById(android.R.id.content);
         assertNotNull(find(screen, "Phạm Nhật Nam"));
+        assertTrue(find(screen, "Cơ sở dữ liệu").getMaxLines() >= 2);
+        assertTrue(find(screen, "8/32 sinh viên đã điểm danh").getMaxLines() >= 2);
         assertDecodable(screen.findViewWithTag("attendance-qr"));
         display.destroy();
     }

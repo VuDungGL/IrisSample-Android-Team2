@@ -327,7 +327,6 @@ public class QrScanActivity extends AppCompatActivity {
     private void action(String text, Runnable click) {
         Button button = FeatureUi.button(body, text);
         FeatureUi.primary(button);
-        button.setMaxLines(1);
         button.setOnClickListener(v -> click.run());
     }
 }

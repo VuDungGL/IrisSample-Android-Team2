@@ -575,14 +575,27 @@ public class StudentSelfRobolectricTest {
     @Test public void qrHomeEntryRemainsAvailableAndSuccessfulScanRefreshesSummaryAndHistory() throws Exception {
         launch();
         assertEquals(View.VISIBLE, activity.findViewById(R.id.studentHomeScan).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.studentHomeOpenCourses).getVisibility());
+        open(R.id.studentHomeScan);
+        org.robolectric.shadows.ShadowActivity.IntentForResult outside =
+                Shadows.shadowOf(activity).getNextStartedActivityForResult();
+        assertNotNull(outside);
+        assertEquals(QrScanActivity.class.getName(), outside.intent.getComponent().getClassName());
+        controller.pause();
+        controller.resume();
+        await();
         now = vietnamTime("2026-12-07 09:00");
         page(R.id.studentNavHome);
         assertEquals("Quét mã điểm danh", homeText(R.id.homeAction));
+        assertEquals(View.GONE, activity.findViewById(R.id.studentHomeScan).getVisibility());
         assertEquals(View.VISIBLE, activity.findViewById(R.id.studentHomeOpenCourses).getVisibility());
+        int qrLabels = 0;
+        for (TextView view : texts()) if ("Quét mã điểm danh".contentEquals(view.getText())) qrLabels++;
+        assertEquals(1, qrLabels);
         int summaries = sent("GET " + ME + "/attendance-summary").size();
         int histories = sent("GET " + ME + "/history").size();
         open(R.id.studentHomeBanner);
-        open(R.id.studentHomeScan);
+        open(R.id.studentHomeBanner);
         org.robolectric.shadows.ShadowActivity.IntentForResult launch =
                 Shadows.shadowOf(activity).getNextStartedActivityForResult();
         assertNotNull(launch);

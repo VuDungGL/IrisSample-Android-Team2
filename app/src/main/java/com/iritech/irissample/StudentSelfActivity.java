@@ -1,5 +1,6 @@
 package com.iritech.irissample;
 
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -238,7 +239,7 @@ public class StudentSelfActivity extends AppCompatActivity {
 
     private void hideKeyboard(View field) {
         field.clearFocus();
-        ((InputMethodManager)getSystemService("input_method")).hideSoftInputFromWindow(field.getWindowToken(), 0);
+        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(), 0);
     }
 
     private void home(StudentSelfApi.CoursePage body, int generation) {
@@ -302,8 +303,11 @@ public class StudentSelfActivity extends AppCompatActivity {
 
         });
         View scanRow = home.findViewById(R.id.studentHomeScan);
-        bindRow(scanRow, R.drawable.ic_student_qr, QrScanActivity.TITLE, "Mã QR và khuôn mặt", this::scan);
-        ((TextView)scanRow.findViewById(R.id.studentRowTitle)).setSingleLine();
+        if (inClass) {
+            scanRow.setVisibility(View.GONE);
+        } else {
+            bindRow(scanRow, R.drawable.ic_student_qr, QrScanActivity.TITLE, "Mã QR và khuôn mặt", this::scan);
+        }
         View more = home.findViewById(R.id.studentHomeOpenCourses);
         if (inClass) {
             bindRow(more, R.drawable.ic_home_calendar, coursesLabel, "Lịch học và chuyên cần", showCourses);
@@ -533,7 +537,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         ((TextView)card.findViewById(R.id.studentCourseName)).setTextColor(ink);
         ((TextView)card.findViewById(R.id.studentCoursePresent)).setTextColor(ink);
         if (now) {
-            ((TextView)card.findViewById(R.id.studentCourseTime)).setTypeface(null, 1);
+            ((TextView)card.findViewById(R.id.studentCourseTime)).setTypeface(null, Typeface.BOLD);
         }
 
         for (int id : new int[]{R.id.studentCourseTime, R.id.studentCourseTeacher, R.id.studentCourseDates}) {
@@ -611,7 +615,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         set(row, R.id.studentRowTitle, title);
         set(row, R.id.studentRowHint, hint);
         row.findViewById(R.id.studentRowChevron).setVisibility(action == null ? View.GONE : View.VISIBLE);
-        if (action != null) row.setOnClickListener(v -> action.run());
+        row.setOnClickListener(action == null ? null : v -> action.run());
         row.setClickable(action != null);
         row.setFocusable(action != null);
     }
@@ -650,7 +654,10 @@ public class StudentSelfActivity extends AppCompatActivity {
 
     private void showFace(StudentFaceModel.State status) {
         Runnable action = null;
-        if (status == StudentFaceModel.State.ERROR) action = () -> faces.refresh(this);
+        if (status == StudentFaceModel.State.ERROR) action = () -> {
+            if (StudentSession.current(this) != session) requireLogin(R.string.student_self_expired);
+            else refreshFace(faces);
+        };
         if (status == StudentFaceModel.State.MISSING) action = this::captureFace;
         if (status == StudentFaceModel.State.PENDING) action = () ->
                 new AlertDialog.Builder(this).setTitle("Gửi lại ảnh?")
@@ -665,6 +672,10 @@ public class StudentSelfActivity extends AppCompatActivity {
     }
 
     private void captureFace() {
+        if (StudentSession.current(this) != session) {
+            requireLogin(R.string.student_self_expired);
+            return;
+        }
         Intent capture = faces.capture(this);
         if (capture != null) startActivityForResult(capture, StudentFaceModel.CAPTURE);
     }
@@ -684,7 +695,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         avatarParams.setMarginEnd(gap);
         header.addView(avatar, avatarParams);
         LinearLayout who = new LinearLayout(this);
-        who.setOrientation(1);
+        who.setOrientation(LinearLayout.VERTICAL);
         bannerLine(who, value(profile.full_name), 20, true);
         bannerLine(who, getString(R.string.student_self_code, new Object[]{profile.student_id}), 14, false);
         if (!blank(profile.class_name)) {
@@ -694,7 +705,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         header.addView(who, new LinearLayout.LayoutParams(0, -2, 1.0F));
         this.content.addView(header);
         LinearLayout details = new LinearLayout(this);
-        details.setOrientation(1);
+        details.setOrientation(LinearLayout.VERTICAL);
         FeatureUi.card(details);
         ((LinearLayout.LayoutParams)details.getLayoutParams()).bottomMargin = gap;
         detail(details, R.string.student_self_login_email, profile.login_email);
@@ -711,7 +722,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         line.setTextSize((float)size);
         line.setTextColor(color(R.color.iris_on_ink));
         if (bold) {
-            line.setTypeface(null, 1);
+            line.setTypeface(null, Typeface.BOLD);
         }
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -747,7 +758,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         (new AlertDialog.Builder(this)).setTitle(R.string.student_self_logout).setMessage(R.string.student_self_logout_ask).setPositiveButton(R.string.student_self_logout, (dialog, which) -> {
             StudentSession.signOut();
             requireLogin(0);
-        }).setNegativeButton(17039360, (DialogInterface.OnClickListener)null).show();
+        }).setNegativeButton(android.R.string.cancel, (DialogInterface.OnClickListener)null).show();
     }
 
     private void openForm(int target) {

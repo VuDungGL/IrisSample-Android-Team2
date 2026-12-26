@@ -127,6 +127,7 @@ public class StudentScreensRenderRobolectricTest {
         assertTrue(shows(home, activity.getString(R.string.home_now)));
         assertTrue(shows(home, "Quét mã điểm danh"));
         assertTrue(shows(home, "Xem môn học"));
+        assertEquals(View.GONE, activity.findViewById(R.id.studentHomeScan).getVisibility());
         QrFlowRobolectricTest.save(activity, night, "home");
         save(folder, "home");
         click(R.id.studentNavCourses); save(folder, "courses");
@@ -182,6 +183,7 @@ public class StudentScreensRenderRobolectricTest {
         assertFalse(name + " shows the error page", shows(screen, activity.getString(R.string.student_self_error)));
     }
     private static boolean shows(View view, String text) {
+        if (view.getVisibility() != View.VISIBLE) return false;
         if (view instanceof TextView && text.contentEquals(((TextView) view).getText())) return true;
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
             if (shows(((ViewGroup) view).getChildAt(i), text)) return true;

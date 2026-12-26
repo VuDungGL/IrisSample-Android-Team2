@@ -29,7 +29,8 @@ import okhttp3.Response;
 final class QrApi {
     private static final String SESSIONS = "api/v1/attendance/qr/sessions";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-    private static final OkHttpClient ADMIN = new OkHttpClient.Builder().followRedirects(false).build();
+    private static final OkHttpClient ADMIN = new OkHttpClient.Builder()
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private QrApi() {}
@@ -82,6 +83,7 @@ final class QrApi {
     }
 
     static Call checkin(StudentSession session, String ticket, float[] embedding, Callback callback) {
+        if (ticket == null || ticket.trim().isEmpty()) return fail(callback, "TICKET_EXPIRED");
         if (!Mbf512SimilarityCalculator.isValidEmbedding(embedding)) return fail(callback, "INVALID_FACE");
         JsonObject body = new JsonObject();
         body.addProperty("ticket", ticket);
@@ -92,7 +94,9 @@ final class QrApi {
 
     private static Call student(StudentSession session, String endpoint, JsonObject body, Callback callback) {
         Request.Builder request = new Request.Builder().url(session.server + "api/v1/student/me/" + endpoint);
-        return enqueue(session.client.newBuilder().followRedirects(false).build(), request, body, callback);
+        return enqueue(session.client.newBuilder()
+                .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build(),
+                request, body, callback);
     }
 
     private static Call fail(Callback callback, String error) {
@@ -129,7 +133,7 @@ final class QrApi {
     static void parse(int status, String body, Callback callback) {
         if (status == 200 || status == 201) {
             try {
-                callback.onResult(new JSONObject(body), null, -1);
+                callback.onResult(new JSONObject(body == null ? "" : body), null, -1);
             } catch (JSONException invalid) {
                 callback.onResult(null, "INVALID_RESPONSE", -1);
             }
@@ -151,7 +155,7 @@ final class QrApi {
     }
 
     static String message(String code, int attempts) {
-        switch (code) {
+        switch (code == null ? "" : code) {
             case "QR_INVALID": return "Mã không hợp lệ. Hãy quét mã điểm danh do giảng viên mở.";
             case "QR_EXPIRED": return "Mã đã hết hạn. Hãy quét mã mới trên màn hình giảng viên.";
             case "QR_CLOSED": return "Phiên điểm danh đã kết thúc. Hãy mở phiên mới nếu vẫn trong giờ học.";

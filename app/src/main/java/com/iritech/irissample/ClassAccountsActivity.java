@@ -28,7 +28,9 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import okhttp3.Call;
 
@@ -62,6 +64,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
             changed.setValue(true);
             call = TermApi.request(app, subject, "student-accounts", payload, (response, error) -> {
                 if (closed) return;
+                call = null;
                 busy = false;
                 data = null;
                 if (current(app)) {
@@ -79,18 +82,21 @@ public class ClassAccountsActivity extends AppCompatActivity {
         }
 
         void export(Context app, Uri uri) {
-            if (!result || busy || !current(app)) return;
+            JSONArray rows = data == null ? null : data.optJSONArray("created");
+            if (!result || busy || rows == null || !current(app)) return;
             busy = true;
+            message = null;
             changed.setValue(true);
-            JSONArray rows = data.optJSONArray("created");
             new Thread(() -> {
-                boolean saved;
-                try (OutputStream stream = app.getContentResolver().openOutputStream(uri, "wt")) {
-                    if (stream == null || !current(app)) throw new IOException();
-                    writeCsv(stream, rows);
-                    saved = true;
-                } catch (IOException | RuntimeException failure) {
-                    saved = false;
+                boolean saved = false;
+                if (current(app)) {
+                    try (OutputStream stream = app.getContentResolver().openOutputStream(uri, "wt")) {
+                        if (stream == null || !current(app)) throw new IOException();
+                        writeCsv(stream, rows);
+                        saved = true;
+                    } catch (IOException | RuntimeException failure) {
+                        saved = false;
+                    }
                 }
                 boolean success = saved;
                 new android.os.Handler(app.getMainLooper()).post(() -> {
@@ -126,7 +132,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
         body.setSaveFromParentEnabled(false);
         if (Build.VERSION.SDK_INT >= 26)
             body.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        if (Build.VERSION.SDK_INT >= 29)
+        if (Build.VERSION.SDK_INT >= 30)
             body.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
         flow.changed.observe(this, ignored -> redraw());
         if (first) load();
@@ -139,6 +145,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
 
     private boolean allowed() {
         if (flow != null && !isFinishing() && !isDestroyed() && flow.current(this)) return true;
+        if (confirm != null) confirm.dismiss();
         if (body != null) body.removeAllViews();
         finish();
         return false;
@@ -177,14 +184,31 @@ public class ClassAccountsActivity extends AppCompatActivity {
         return existing >= 0 && rows != null && total - existing == rows.length();
     }
 
+    private static String text(JSONObject item, String key) {
+        return item == null || item.isNull(key) ? "" : item.optString(key, "");
+    }
+
     static JSONArray eligible(JSONArray missing) {
         JSONArray ids = new JSONArray();
+        Set<String> seen = new HashSet<>();
         for (int i = 0; i < missing.length() && ids.length() < 200; i++) {
             JSONObject row = missing.optJSONObject(i);
+            String id = text(row, "student_id");
             if (row != null && row.has("problem") && row.isNull("problem")
-                    && !row.optString("student_id").trim().isEmpty()) ids.put(row.optString("student_id"));
+                    && !id.trim().isEmpty() && seen.add(id)) ids.put(id);
         }
         return ids;
+    }
+
+    private static boolean hasMoreEligible(JSONArray missing) {
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < missing.length(); i++) {
+            JSONObject row = missing.optJSONObject(i);
+            String id = text(row, "student_id");
+            if (row != null && row.has("problem") && row.isNull("problem")
+                    && !id.trim().isEmpty() && seen.add(id) && seen.size() > 200) return true;
+        }
+        return false;
     }
 
     void render(JSONObject data, boolean result) {
@@ -206,7 +230,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
             JSONArray ids = eligible(missing);
             status("Có tài khoản  " + data.optInt("with_account") + "\nChưa có tài khoản  " + missing.length());
             FeatureUi.text(body, "Email trong hồ sơ sẽ là tên đăng nhập. " + WARNING);
-            if (ids.length() == 200 && missing.length() > 200)
+            if (hasMoreEligible(missing))
                 FeatureUi.text(body, "Mỗi lần tạo tối đa 200 tài khoản. Hãy mở lại màn hình để tạo tiếp.");
             action("Tạo " + ids.length() + " tài khoản", () -> ask(ids)).setEnabled(ids.length() > 0);
             rows(missing, false);
@@ -233,7 +257,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
         boolean heading = false;
         for (int i = 0; i < items.length(); i++) {
             JSONObject item = items.optJSONObject(i);
-            if (item == null || !flow.result && item.isNull("problem")) continue;
+            if (item == null || !flow.result && item.has("problem") && item.isNull("problem")) continue;
             if (!credentials && !heading) {
                 FeatureUi.heading(FeatureUi.text(body, flow.result ? "Đã bỏ qua" : "Chưa thể tạo tài khoản"));
                 heading = true;
@@ -246,17 +270,18 @@ public class ClassAccountsActivity extends AppCompatActivity {
             ImageView icon = row.findViewById(R.id.studentRowIcon);
             icon.setImageResource(R.drawable.ic_command_account);
             TextView title = row.findViewById(R.id.studentRowTitle), hint = row.findViewById(R.id.studentRowHint);
-            String name = item.optString("full_name");
-            title.setText((name.isEmpty() ? "" : name + " · ") + item.optString("student_id"));
+            String name = text(item, "full_name");
+            title.setSaveEnabled(false);
+            title.setText((name.isEmpty() ? "" : name + " · ") + text(item, "student_id"));
             hint.setSaveEnabled(false);
-            hint.setText(credentials ? item.optString("email") + "\nMật khẩu: " + item.optString("temporary_password")
-                    : reason(item.optString(flow.result ? "reason" : "problem")));
+            hint.setText(credentials ? text(item, "email") + "\nMật khẩu: " + text(item, "temporary_password")
+                    : reason(text(item, flow.result ? "reason" : "problem")));
             body.addView(row);
         }
     }
 
     static String reason(String code) {
-        switch (code) {
+        switch (code == null ? "" : code) {
             case "NO_EMAIL": return "Hồ sơ chưa có email.";
             case "EMAIL_TAKEN": return "Email đã được sử dụng hoặc trùng với sinh viên khác.";
             case "ACCOUNT_EXISTS":
@@ -265,6 +290,8 @@ public class ClassAccountsActivity extends AppCompatActivity {
             case "NOT_ENROLLED": return "Sinh viên không còn trong lớp.";
             case "STUDENT_NOT_FOUND": return "Không tìm thấy hồ sơ sinh viên.";
             case "INVALID_EMAIL": return "Email trong hồ sơ không hợp lệ.";
+            case "FORBIDDEN": return "Bạn không có quyền tạo tài khoản cho sinh viên này.";
+            case "PROVISION_FAILED": return "Máy chủ chưa tạo được tài khoản. Hãy tải lại danh sách để kiểm tra.";
             default: return "Chưa thể tạo tài khoản. Hãy kiểm tra lại hồ sơ sinh viên.";
         }
     }
@@ -288,6 +315,7 @@ public class ClassAccountsActivity extends AppCompatActivity {
     private void pick() {
         if (flow.picking || !flow.result) return;
         flow.picking = true;
+        flow.message = null;
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
@@ -304,9 +332,13 @@ public class ClassAccountsActivity extends AppCompatActivity {
         if (request != EXPORT || !flow.picking || !allowed()) return;
         flow.picking = false;
         Uri uri = data == null ? null : data.getData();
-        if (result == RESULT_OK && uri != null && "content".equals(uri.getScheme()))
+        if (result == RESULT_OK && uri != null && "content".equals(uri.getScheme())) {
             flow.export(getApplicationContext(), uri);
-        else redraw();
+        } else {
+            if (result == RESULT_OK)
+                flow.message = "Không lưu được danh sách. Hãy chọn nơi lưu khác và thử lại.";
+            redraw();
+        }
     }
 
     static void writeCsv(OutputStream stream, JSONArray rows) throws IOException {
@@ -315,8 +347,8 @@ public class ClassAccountsActivity extends AppCompatActivity {
         for (int i = 0; i < rows.length(); i++) {
             JSONObject item = rows.optJSONObject(i);
             if (item == null) continue;
-            writer.write(CsvReportCells.join(",", item.optString("student_id"), item.optString("full_name"),
-                    item.optString("email"), item.optString("temporary_password")));
+            writer.write(CsvReportCells.join(",", text(item, "student_id"), text(item, "full_name"),
+                    text(item, "email"), text(item, "temporary_password")));
             writer.write("\r\n");
         }
         writer.flush();

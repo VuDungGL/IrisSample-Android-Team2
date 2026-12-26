@@ -84,8 +84,11 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
             camera.setDisplayOrientation(degrees);
             Camera.Parameters config = camera.getParameters();
             Camera.Size best = config.getPreviewSize();
-            for (Camera.Size size : config.getSupportedPreviewSizes()) {
-                if (Math.abs(size.width - 1280) < Math.abs(best.width - 1280)) best = size;
+            List<Camera.Size> sizes = config.getSupportedPreviewSizes();
+            if (sizes != null) {
+                for (Camera.Size size : sizes) {
+                    if (best == null || Math.abs(size.width - 1280) < Math.abs(best.width - 1280)) best = size;
+                }
             }
             width = best.width;
             height = best.height;
@@ -108,6 +111,7 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
             camera.startPreview();
             next();
         } catch (IOException | RuntimeException unavailable) {
+            release();
             error.run();
         }
     }
@@ -131,13 +135,15 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
             camera.setOneShotPreviewCallback((data, source) -> {
                 if (source != camera || decoder.isShutdown()) return;
                 int w = width, h = height;
-                decoder.execute(() -> {
-                    String code = decode(data, w, h);
-                    main.post(() -> {
-                        if (source != camera) return;
-                        if (code == null) next(); else listener.read(code);
+                try {
+                    decoder.execute(() -> {
+                        String code = decode(data, w, h);
+                        main.post(() -> {
+                            if (source != camera) return;
+                            if (code == null) next(); else listener.read(code);
+                        });
                     });
-                });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) { }
             });
         } catch (RuntimeException unavailable) {
             error.run();

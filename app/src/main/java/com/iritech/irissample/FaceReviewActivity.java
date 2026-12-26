@@ -84,7 +84,8 @@ public class FaceReviewActivity extends AppCompatActivity {
                     return;
                 } else {
                     items = data.optJSONArray("items");
-                    if (items == null) notice = TermApi.message("INVALID_RESPONSE");
+                    if (items == null) notice = (notice.isEmpty() ? "" : notice + "\n")
+                            + TermApi.message("INVALID_RESPONSE");
                 }
                 changed.setValue(true);
             });
@@ -106,8 +107,9 @@ public class FaceReviewActivity extends AppCompatActivity {
         for (int i = 0; i < failed.length(); i++) {
             JSONObject row = failed.optJSONObject(i);
             if (row == null) return TermApi.message("INVALID_RESPONSE");
-            text.append('\n').append(row.optString("student_id")).append(" · ")
-                    .append(reason(row.optString("reason")));
+            String student = row.isNull("student_id") ? "" : row.optString("student_id");
+            String why = row.isNull("reason") ? "" : row.optString("reason");
+            text.append('\n').append(student).append(" · ").append(reason(why));
         }
         return text.toString();
     }
@@ -261,7 +263,8 @@ public class FaceReviewActivity extends AppCompatActivity {
     }
 
     private boolean canDecide() {
-        return !review.selected.isEmpty() && java.util.Collections.disjoint(review.selected, loading);
+        return review.items != null && !review.selected.isEmpty()
+                && java.util.Collections.disjoint(review.selected, loading);
     }
 
     private void updateButtons() {
@@ -280,7 +283,8 @@ public class FaceReviewActivity extends AppCompatActivity {
         FeatureUi.body(choice);
         choice.setBackgroundResource(R.drawable.iris_row);
         choice.setMinHeight(FeatureUi.dp(this, 64));
-        choice.setText(row.optString("full_name") + "\n" + student);
+        String name = row.isNull("full_name") ? "" : row.optString("full_name").trim();
+        choice.setText(name.isEmpty() ? student : name + "\n" + student);
         choice.setTag(id);
         choice.setChecked(review.selected.contains(id));
         choice.setEnabled(false);

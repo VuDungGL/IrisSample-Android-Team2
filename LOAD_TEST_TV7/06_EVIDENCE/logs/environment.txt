@@ -1,0 +1,12 @@
+TV7 2026-12-21 UTC+07
+Android source b73459b on test/load-volume-student-tv7. Gradle 9.1.0 assembleQa assembleQaAndroidTest, Android 17 SM-A546E R5CW3012R5M over ADB and Wi-Fi.
+SHA-256 of freshly built APK matched SHA-256 of installed base.apk for each application ID:
+com.iritech.android.irissample.loadtv7st 73bde2cbfe6fcc531f10a3ecbca8a15e1bb8f3841d930383b5f50379a083ee45
+com.iritech.android.irissample.loadtv7sv c4981d1a96e947261cbdfe3cb32a96830cefb7829549b8ed7150337168d1f891
+com.iritech.android.irissample.loadtv7pullsv a6e6a566fc5f8b9203205d93354158a104a426daaecce4915bf2d651193fe211
+Docker tv7load21-api-1, Project_HKDN-main/server mounted read-only in /app, PostgreSQL tv7load, migration 20261210_collaboration.
+Cloudflare https://union-chester-nobody-assisted.trycloudflare.com/health 200 healthy. Login 200 on SM-A546E. During intentional network fault health 530, then 200 after reconnection.
+Initial PostgreSQL student count 0. Final enrollment count 7563, unique students 7563, courses 82, orphan enrollments 0. No Q5000 course with count different from 100.
+Event log crash/ANR matches for loadtv7 packages 0. dumpsys activity exit-info crash/ANR matches 0 in each of the three packages at the final check.
+TSV columns (no header): student_id, full_name, phone, email, subject_id. The initial login snapshot was empty. UI evidence is drawn from the Android Activity on the device. Screenshots from successful runs only.
+PSS via dumpsys meminfo at approximately 1 s intervals. CPU is process time in milliseconds. Run timestamps include instrumentation startup, UI actions and export. Times in the comparison table use SystemClock.elapsedRealtime around app methods. The instrumentation OK flag describes completion, not validation of a sync response. For business outcomes use the CSV and XLSX test results.

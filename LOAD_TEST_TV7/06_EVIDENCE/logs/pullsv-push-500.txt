@@ -1,0 +1,17 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=push server=true size=500 apk=2.1.0-qa
+
+TV7 Thêm mới: 3, đã tồn tại: 0, dòng lỗi: 0
+Sinh viên có sẵn được thêm vào môn: 0
+
+TV7 syncMs=818 cpu=681 startSeq=15203 seq=15209 status=SUCCESS push=6 pull=6 failed=0 pending=0 error=NONE
+
+TV7 rows=7563
+.
+
+Time: 1,064
+
+OK (1 test)
+
+

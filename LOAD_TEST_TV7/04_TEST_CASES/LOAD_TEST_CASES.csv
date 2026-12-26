@@ -1,0 +1,16 @@
+﻿Mã ca,Chế độ,Chức năng,Cách thực hiện,Kỳ vọng,Log chính
+LOAD-ST-001,Standalone,Nhập 60 sinh viên,Nhập tệp tổng và 2 tệp môn. So sánh từng hồ sơ.,"60 hồ sơ, mỗi môn 30.",st-load-60.txt
+LOAD-ST-002,Standalone,Nhập 500 sinh viên,"Kiểm tra dữ liệu và tìm theo mã, tên.","500 hồ sơ, 10 môn. Tìm đúng 6 lượt.",st-load-500.txt
+LOAD-ST-003,Standalone,Nhập 2.000 sinh viên,"Đổi trang, lọc lớp và tìm kiếm.","20 môn, mỗi môn 100.",st-load-2000.txt
+LOAD-ST-004,Standalone,Nhập 5.000 sinh viên,"Đối chiếu dữ liệu và tìm đầu, giữa, cuối.",5.000 hồ sơ duy nhất.,st-load-5000.txt
+LOAD-ST-005,Standalone,Lọc lớp,"Chọn lớp 01, 25, 50 rồi quay lại 01.",Mỗi lớp 100 mã đúng phạm vi.,st-ui-5000-wake.txt
+LOAD-ST-006,Standalone,Dữ liệu lỗi,"Thử trùng mã, thiếu trường, email sai, môn sai và tệp trộn.","Thêm 3, từ chối 7 dòng.",st-errors-5000.txt
+LOAD-ST-007,Standalone,Mở lại và sửa dữ liệu,"Khởi động tiến trình mới, thêm, sửa, xóa hồ sơ thử và tìm kiếm.",Giữ đủ 7.560 hồ sơ chính.,st-crud-5000.txt
+LOAD-SV-001,Server,Import trên server,"Nhập 500, gán lớp, đồng bộ và so PostgreSQL.",500 hồ sơ và 10 môn.,sv-load-500.txt
+LOAD-SV-002,Server,Pull 500,Đăng nhập trên bản QA có SQLite trống.,500 hồ sơ đúng 10 môn.,pullsv-login-500.txt
+LOAD-SV-003,Server,Pull 2.000,Pull phần tăng thêm và so từng trường.,2.000 hồ sơ và 20 môn.,pullsv-sync-2000.txt
+LOAD-SV-004,Server,Pull 5.000,Tiếp tục từng đợt khi còn trang.,5.000 hồ sơ và 50 môn.,pullsv-sync-5000.txt
+LOAD-SV-005,Server,Push 3 sinh viên,Đưa 3 hồ sơ mới vào Q500C01 và đồng bộ.,Thêm đúng 3 ở cả hai phía.,pullsv-push-500.txt
+LOAD-SV-006,Server,Gián đoạn mạng,Ngắt đường hầm giữa Pull. Kết nối lại và thử lại.,"Phục hồi đủ dữ liệu, không trùng.",sv-sync-2000-interrupt.txt
+LOAD-SV-007,Server,Lặp lại Pull,Đồng bộ thêm hai lần khi server không đổi.,Hai ảnh chụp SQLite giữ nguyên.,pullsv-sync-5000-repeat2.txt
+LOAD-SV-008,Server,Lọc lớp sau Pull,"Chọn lớp đầu, giữa, cuối và tìm mã, tên.",50 lớp đúng sĩ số và 6 lượt tìm đúng.,pullsv-ui-5000.txt

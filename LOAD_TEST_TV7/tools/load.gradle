@@ -1,0 +1,9 @@
+beforeProject { p ->
+    if(p.path==':app') p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { d ->
+            d.buildTypes.qa.applicationIdSuffix = ".loadtv7" + p.findProperty("loadSlot")
+            d.sourceSets.androidTest.java.srcDir(p.rootProject.file("LOAD_TEST_TV7/tools/android"))
+            d.sourceSets.androidTest.assets.srcDir(p.rootProject.file("LOAD_TEST_TV7/01_DATASETS"))
+        }
+    }
+}

@@ -1,0 +1,36 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=ui server=false size=500 apk=2.1.0-qa
+
+TV7 list=7563
+
+TV7 pageNext=true
+
+TV7 course=Q500C01 size=50
+
+TV7 course=Q500C05 size=50
+
+TV7 course=Q500C10 size=50
+
+TV7 course=Q500C01 size=50
+
+TV7 search=Q500S0001 ms=437 hits=1
+
+TV7 search=Sinh Viên Mẫu Q500S0001 ms=598 hits=1
+
+TV7 search=Q500S0250 ms=376 hits=1
+
+TV7 search=Học Viên Q500S0250 ms=679 hits=1
+
+TV7 search=Q500S0500 ms=497 hits=1
+
+TV7 search=Học Viên Q500S0500 ms=660 hits=1
+
+TV7 rows=7563
+.
+
+Time: 6,207
+
+OK (1 test)
+
+

@@ -1,0 +1,37 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=ui server=false size=60 apk=2.1.0-qa
+
+TV7 list=60
+
+TV7 pageNext=true
+
+TV7 course=Q60C01 size=60
+
+TV7 rows=60
+
+Error in runLoad(com.iritech.irissample.LoadDeviceTest):
+java.lang.AssertionError: expected:<30> but was:<60>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:647)
+	at org.junit.Assert.assertEquals(Assert.java:633)
+	at com.iritech.irissample.LoadDeviceTest.ui(LoadDeviceTest.java:84)
+	at com.iritech.irissample.LoadDeviceTest.runLoad(LoadDeviceTest.java:140)
+
+
+Time: 1,156
+There was 1 failure:
+1) runLoad(com.iritech.irissample.LoadDeviceTest)
+java.lang.AssertionError: expected:<30> but was:<60>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:647)
+	at org.junit.Assert.assertEquals(Assert.java:633)
+	at com.iritech.irissample.LoadDeviceTest.ui(LoadDeviceTest.java:84)
+	at com.iritech.irissample.LoadDeviceTest.runLoad(LoadDeviceTest.java:140)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

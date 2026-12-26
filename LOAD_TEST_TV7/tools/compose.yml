@@ -1,0 +1,36 @@
+name: tv7load21
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg15-trixie
+    environment:
+      POSTGRES_DB: tv7load
+      POSTGRES_PASSWORD: ${TV7_DB:?}
+    volumes:
+      - store:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tv7load"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:alpine
+  api:
+    image: backend-api:latest
+    working_dir: /app
+    entrypoint: ["/bin/sh","-ec"]
+    command: ["flask --app app db upgrade && exec gunicorn -w 2 -k gevent 'app:create_app()' --bind 0.0.0.0:5000 --timeout 120"]
+    ports: ["127.0.0.1:15221:5000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:${TV7_DB:?}@db:5432/tv7load
+      SECRET_KEY: ${TV7_SECRET:?}
+      REDIS_URL: redis://redis:6379/0
+      PYTHONDONTWRITEBYTECODE: 1
+    volumes:
+      - C:/Users/thanh/Downloads/Project_HKDN-main/server:/app:ro
+      - C:/Users/thanh/Downloads/Project_HKDN-main/docs:/docs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+volumes:
+  store: {}

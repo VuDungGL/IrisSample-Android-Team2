@@ -1,0 +1,14 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=sync server=true size=2000 apk=2.1.0-qa
+
+TV7 syncMs=18529 cpu=5532 startSeq=1133 seq=5153 status=SUCCESS push=0 pull=4020 failed=0 pending=0 error=NONE
+
+TV7 rows=2560
+.
+
+Time: 18,591
+
+OK (1 test)
+
+

@@ -1,0 +1,22 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=errors server=false size=5000 apk=2.1.0-qa
+
+TV7 duplicate_id added=1 failed=1 existing=0 [Dòng 3: Trùng mã sinh viên]
+
+TV7 missing_fields added=0 failed=2 existing=0 [Dòng 2: Thiếu mã hoặc tên, Dòng 3: Thiếu mã hoặc tên]
+
+TV7 invalid_email added=0 failed=1 existing=0 [Dòng 2: Email không hợp lệ]
+
+TV7 invalid_class added=0 failed=1 existing=0 [Dòng 2: Không thể lưu bản ghi]
+
+TV7 mixed_valid_invalid added=2 failed=2 existing=0 [Dòng 3: Thiếu mã hoặc tên, Dòng 4: Email không hợp lệ]
+
+TV7 rows=7563
+.
+
+Time: 0,317
+
+OK (1 test)
+
+

@@ -1,0 +1,14 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=crud server=false size=5000 apk=2.1.0-qa
+
+TV7 crud=ok
+
+TV7 rows=7563
+.
+
+Time: 0,268
+
+OK (1 test)
+
+

@@ -1,0 +1,16 @@
+﻿Mã ca,Kết quả,Chức năng,Quan sát,Dự kiến,Khớp,Trùng mã,Số lớp,Bắt đầu,Kết thúc,PSS tối đa (KiB),Log chính
+LOAD-ST-001,PASS,Nhập 60 sinh viên,2 lớp đúng sĩ số.,60,60,0,2,11:56:47.720,12:00:13.827,199237,st-load-60.txt
+LOAD-ST-002,PASS,Nhập 500 sinh viên,6 lượt tìm đúng sau khi bật màn hình.,500,500,0,10,11:56:55.658,12:00:05.754,197183,st-load-500.txt
+LOAD-ST-003,PASS,Nhập 2.000 sinh viên,Đổi lớp và 6 lượt tìm đúng.,2000,2000,0,20,11:57:08.325,11:57:50.875,167600,st-load-2000.txt
+LOAD-ST-004,PASS,Nhập 5.000 sinh viên,"5.000 mã riêng, không thiếu.",5000,5000,0,50,11:57:51.687,11:59:57.969,180803,st-load-5000.txt
+LOAD-ST-005,PASS,Lọc lớp,"Lớp 01, 25 và 50 đều đúng.",5000,5000,0,50,11:59:50.393,11:59:57.969,180803,st-ui-5000-wake.txt
+LOAD-ST-006,PASS,Dữ liệu lỗi,"3 dòng hợp lệ được lưu, 7 dòng bị từ chối. Môn sai báo lỗi chung.",3,3,0,,11:59:30.138,11:59:32.029,65367,st-errors-5000.txt
+LOAD-ST-007,PASS,Mở lại và sửa dữ liệu,"Thêm, sửa, xóa thành công. Mở lại vẫn đủ dữ liệu.",7560,7560,0,82,11:59:32.352,11:59:57.969,180803,st-crud-5000.txt
+LOAD-SV-001,PASS,Import trên server,Push 1.010 thay đổi. Khớp PostgreSQL.,500,500,0,10,12:00:42.543,12:01:14.277,179422,sv-load-500.txt
+LOAD-SV-002,PASS,Pull 500,Bắt đầu từ seq 0. Nhận cả tài khoản QA.,500,500,0,10,12:01:36.719,12:01:45.055,94532,pullsv-login-500.txt
+LOAD-SV-003,PASS,Pull 2.000,Nhận 4.020 thay đổi.,2000,2000,0,20,12:01:54.914,12:02:14.585,95763,pullsv-sync-2000.txt
+LOAD-SV-004,PASS,Pull 5.000,"Ba lượt nhận 5.000, 5.000 và 50 thay đổi.",5000,5000,0,50,12:03:49.715,12:04:33.626,98106,pullsv-sync-5000.txt
+LOAD-SV-005,PASS,Push 3 sinh viên,"7.560 lên 7.563, thêm 3 quan hệ.",3,3,0,1,12:04:52.184,12:04:54.836,90452,pullsv-push-500.txt
+LOAD-SV-006,PASS,Gián đoạn mạng,"Lần thử lại đầu vẫn lỗi. Sau khi kết nối ổn định, đủ 2.000.",2000,2000,0,20,12:02:34.978,12:03:44.712,95703,sv-sync-2000-interrupt.txt
+LOAD-SV-007,PASS,Lặp lại Pull,Hai lần Pull không thêm dữ liệu.,7560,7560,0,82,12:04:34.094,12:04:39.459,89671,pullsv-sync-5000-repeat2.txt
+LOAD-SV-008,PASS,Lọc lớp sau Pull,6 lượt tìm đúng và 3 lớp mẫu đúng.,5000,5000,0,50,12:04:40.514,12:04:51.425,199617,pullsv-ui-5000.txt

@@ -1,0 +1,16 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 login=200 url=https://union-chester-nobody-assisted.trycloudflare.com/
+
+TV7 op=login server=true size=500 apk=2.1.0-qa
+
+TV7 syncMs=6220 cpu=1478 startSeq=0 seq=1011 status=SUCCESS push=0 pull=1011 failed=0 pending=0 error=NONE
+
+TV7 rows=500
+.
+
+Time: 7,2
+
+OK (1 test)
+
+

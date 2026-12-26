@@ -1,0 +1,16 @@
+
+com.iritech.irissample.LoadDeviceTest:
+TV7 op=load server=false size=2000 apk=2.1.0-qa
+
+TV7 import=18561 cpu=16604 added=2000 failed=0 existing=0
+
+TV7 enrollMs=16268 enrolled=2000 failed=0
+
+TV7 rows=2560
+.
+
+Time: 35,019
+
+OK (1 test)
+
+

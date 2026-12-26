@@ -89,7 +89,7 @@ public class ServerModeRepository {
 
         MultipartBody.Part imagePart = MultipartHelper.prepareImagePart("image", photoFile);
         if (imagePart == null) {
-            if (callback != null) callback.onError("File ảnh không tồn tại hoặc không hợp lệ", "INVALID_FILE");
+            if (callback != null) callback.onError("Tệp ảnh không tồn tại hoặc không hợp lệ", "INVALID_FILE");
             return;
         }
 
@@ -136,7 +136,7 @@ public class ServerModeRepository {
 
         MultipartBody.Part photoPart = MultipartHelper.prepareImagePart("photo", photoFile);
         if (photoPart == null) {
-            if (callback != null) callback.onError("File ảnh đăng ký bắt buộc và phải hợp lệ", "INVALID_PHOTO");
+            if (callback != null) callback.onError("Tệp ảnh đăng ký bắt buộc và phải hợp lệ", "INVALID_PHOTO");
             return;
         }
 

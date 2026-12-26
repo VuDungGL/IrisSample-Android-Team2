@@ -342,10 +342,10 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
             if (output == null) throw new IOException();
             pdf().write(output);
-            AppNotice.makeText(this, "Đã lưu file PDF", Toast.LENGTH_SHORT).show();
+            AppNotice.makeText(this, "Đã lưu tệp PDF", Toast.LENGTH_SHORT).show();
         } catch (IOException | RuntimeException failed) {
             android.util.Log.w("AttendanceReport", "PDF export failed", failed);
-            AppNotice.makeText(this, "Không lưu được file PDF", Toast.LENGTH_LONG).show();
+            AppNotice.makeText(this, "Không lưu được tệp PDF", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1988,7 +1988,7 @@ public class AttendanceManagementActivity extends AppCompatActivity {
             AppNotice.makeText(this, message, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             e.printStackTrace();
-            AppNotice.makeText(this, "Lỗi khi đọc file CSV!", Toast.LENGTH_SHORT).show();
+            AppNotice.makeText(this, "Lỗi khi đọc tệp CSV!", Toast.LENGTH_SHORT).show();
         }
     }
 

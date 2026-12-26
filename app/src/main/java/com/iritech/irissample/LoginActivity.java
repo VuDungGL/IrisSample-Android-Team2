@@ -95,6 +95,8 @@ protected void onCreate(Bundle savedInstanceState) {
 
         //CaptureActivity.setUSBActivity(this);
         initIrisFolders();
+        // Sinh viên không cần quyền camera hay bộ nhớ, nên vào thẳng trước khi hỏi quyền.
+        if (continueStudentSession()) return;
         // true = đang chờ người dùng cấp quyền (kết quả xử lý ở onRequestPermissionsResult)
         boolean permissionRequestPending = requestCriticalPermissions();
 
@@ -345,6 +347,7 @@ protected void onCreate(Bundle savedInstanceState) {
     }
 
     private void goToMain(boolean showWelcome) {
+        StudentSession.signOut(); // giảng viên vào thì phiên sinh viên còn lại phải đóng
         AccessPolicy.signIn(pendingEmail, pendingRole, pendingAdminId);
         AccessPolicy.saveSession(this);
         if (showWelcome) {
@@ -356,6 +359,22 @@ protected void onCreate(Bundle savedInstanceState) {
         intent.putExtra("USER_NAME",  pendingName);
         AppShortcuts.forward(getIntent(), intent);
         startActivity(intent);
+        finish();
+    }
+
+    /** Không lặp vòng: màn sinh viên chỉ quay về đây khi current() đã là null. */
+    private boolean continueStudentSession() {
+        if (Intent.ACTION_VIEW.equals(getIntent().getAction()) || StudentSession.current(this) == null) return false;
+        // Bấm biểu tượng app khi màn sinh viên còn mở bên dưới: chỉ quay lại, không mở lại từ đầu.
+        if (!isTaskRoot()) { finish(); return true; }
+        openStudentSelf();
+        return true;
+    }
+
+    /** Dọn các màn cũ trong app để bấm Quay lại không thấy dữ liệu của giảng viên. */
+    private void openStudentSelf() {
+        startActivity(new Intent(this, StudentSelfActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
     }
 
@@ -641,7 +660,7 @@ protected void onCreate(Bundle savedInstanceState) {
         BackupRestoreHelper.BackupInfo info = backupHelper.getBackupInfo(backupFile);
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("Phát hiện dữ liệu cũ")
-                .setMessage("Tìm thấy file sao lưu:\n\n"
+                .setMessage("Tìm thấy tệp sao lưu:\n\n"
                         + "Tên: " + info.fileName + "\n"
                         + "Kích thước: " + info.getFormattedSize() + "\n"
                         + "Thời gian: " + info.getFormattedDate() + "\n\n"
@@ -667,7 +686,7 @@ protected void onCreate(Bundle savedInstanceState) {
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("Nhập mật khẩu")
-                .setMessage("Nhập mật khẩu quản trị viên đã dùng để mã hóa file sao lưu:")
+                .setMessage("Nhập mật khẩu quản trị viên đã dùng để mã hóa tệp sao lưu:")
                 .setView(PasswordUi.withShowToggle(this, input))
                 .setPositiveButton("OK", (d, w) -> {
                     String pwd = input.getText().toString().trim();
@@ -708,7 +727,7 @@ protected void onCreate(Bundle savedInstanceState) {
                 } else {
                     new androidx.appcompat.app.AlertDialog.Builder(this)
                             .setTitle("Khôi phục thất bại")
-                            .setMessage("Sai mật khẩu hoặc file sao lưu bị hỏng.")
+                            .setMessage("Sai mật khẩu hoặc tệp sao lưu bị hỏng.")
                             .setPositiveButton("Thử lại",
                                     (d, w) -> showRestorePasswordDialog(backupFile, backupHelper))
                             .setCancelable(false)
@@ -813,6 +832,7 @@ protected void onCreate(Bundle savedInstanceState) {
         textViewError.setVisibility(View.GONE);
         buttonLogin.setEnabled(false);
         buttonLogin.setText("Đang đăng nhập...");
+        final String serverUrl = new AndroidSyncPrefs(this).getServerUrl();
         final AuthRepository repository;
         try {
             repository = createAuthRepository();
@@ -826,7 +846,7 @@ protected void onCreate(Bundle savedInstanceState) {
                 if (!isCurrentServerAttempt(attempt)) { repository.discard(); return; }
                 if (response != null && response.student != null && response.admin == null
                         && response.student.isValid()) {
-                    serverLoginError(attempt, "Ứng dụng chỉ dành cho giảng viên và quản trị viên.");
+                    completeStudentLogin(attempt, serverUrl, repository, response.student);
                     return;
                 }
                 if (response == null || response.admin == null
@@ -845,11 +865,15 @@ protected void onCreate(Bundle savedInstanceState) {
                             serverLoginError(attempt, "Phản hồi tài khoản không hợp lệ.");
                             return;
                         }
+                        final android.content.Context appContext = getApplicationContext();
                         new Thread(() -> {
+                            final boolean published;
                             try {
-                                ServerSessionCoordinator.login(getApplicationContext(), me.admin, password,
+                                // Token của máy chủ cũ không được lưu dưới địa chỉ vừa đổi trong lúc chờ.
+                                published = ServerSessionCoordinator.login(appContext, me.admin, password,
                                         repository.getAccessToken(), repository.getRefreshToken(),
-                                        () -> isCurrentServerAttempt(attempt));
+                                        () -> isCurrentServerAttempt(attempt)
+                                                && serverUrl.equals(new AndroidSyncPrefs(appContext).getServerUrl()));
                             } catch (RuntimeException cacheFailure) {
                                 runOnUiThread(() -> serverLoginError(attempt,
                                         "Chưa thể chuyển tài khoản. Hãy đăng nhập tài khoản cũ và đồng bộ hết thay đổi; dữ liệu chưa gửi được giữ nguyên."));
@@ -857,6 +881,10 @@ protected void onCreate(Bundle savedInstanceState) {
                             }
                             runOnUiThread(() -> {
                         if (!isCurrentServerAttempt(attempt)) return;
+                        if (!published) {
+                            serverLoginError(attempt, "Cấu hình máy chủ vừa thay đổi. Vui lòng đăng nhập lại.");
+                            return;
+                        }
                         pendingEmail = me.admin.email;
                         pendingRole = me.admin.role;
                         pendingName = me.admin.fullName;
@@ -918,6 +946,53 @@ protected void onCreate(Bundle savedInstanceState) {
         return attempt == serverLoginAttempt && !isFinishing() && !isDestroyed();
     }
 
+    private void completeStudentLogin(int attempt, String serverUrl, AuthRepository repository,
+                                      com.iritech.irissample.auth.StudentIdentity identity) {
+        repository.getCurrentUser(new AuthRepository.MeCallback() {
+            @Override public void onSuccess(MeResponse me) {
+                if (!isCurrentServerAttempt(attempt)) { repository.discard(); return; }
+                if (me == null || me.admin != null || !identity.matches(me.student)) {
+                    serverLoginError(attempt, "Phản hồi tài khoản không hợp lệ.");
+                    return;
+                }
+                final android.content.Context appContext = getApplicationContext();
+                new Thread(() -> {
+                    try {
+                        // Token của máy chủ cũ không được gửi sang địa chỉ vừa đổi trong lúc chờ.
+                        StudentSession.login(appContext, me.student,
+                                repository.getAccessToken(), repository.getRefreshToken(),
+                                () -> isCurrentServerAttempt(attempt)
+                                        && serverUrl.equals(new AndroidSyncPrefs(appContext).getServerUrl()));
+                    } catch (ServerSessionCoordinator.UnsentChanges unsent) {
+                        runOnUiThread(() -> serverLoginError(attempt, "Máy này còn " + unsent.count
+                                + " thay đổi của giảng viên chưa gửi lên máy chủ nên sinh viên chưa đăng nhập được."
+                                + " Giảng viên cần đăng nhập lại và đồng bộ trước; dữ liệu vẫn được giữ nguyên."));
+                        return;
+                    } catch (RuntimeException failure) {
+                        runOnUiThread(() -> serverLoginError(attempt,
+                                "Chưa thể mở phiên sinh viên. Vui lòng thử lại."));
+                        return;
+                    }
+                    runOnUiThread(() -> {
+                        if (!isCurrentServerAttempt(attempt)) return;
+                        if (StudentSession.current(LoginActivity.this) == null) {
+                            serverLoginError(attempt, "Cấu hình máy chủ vừa thay đổi. Vui lòng đăng nhập lại.");
+                            return;
+                        }
+                        repository.discard();
+                        pendingServerRepository = null;
+                        editTextPassword.setText("");
+                        AppNotice.makeText(LoginActivity.this, "Đăng nhập thành công! Xin chào " + me.student.fullName,
+                                Toast.LENGTH_SHORT).show();
+                        openStudentSelf();
+                    });
+                }, "student-session-login").start();
+            }
+            @Override public void onError(String ignored) {
+                serverLoginError(attempt, "Không thể xác thực phiên với máy chủ. Vui lòng thử lại.");
+            }
+        });
+    }
 
     private void serverLoginError(int attempt, String message) {
         if (!isCurrentServerAttempt(attempt)) return;

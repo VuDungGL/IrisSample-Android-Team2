@@ -117,7 +117,7 @@ public class SubjectListFragment extends Fragment {
             if (!canCreate) { importSubjects(); return; }
             PopupMenu menu = new PopupMenu(requireContext(), add);
             menu.getMenu().add(0, 0, 0, "Thêm môn học");
-            menu.getMenu().add(0, 1, 1, "Nhập từ file CSV");
+            menu.getMenu().add(0, 1, 1, "Nhập từ tệp CSV");
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 0) addSubject(); else importSubjects();
                 return true;
@@ -307,6 +307,15 @@ public class SubjectListFragment extends Fragment {
         Collections.sort(subjects, (a, b) ->
                 Boolean.compare(isNow(b), isNow(a)));
         adapter.notifyDataSetChanged();
+        if (subjects.isEmpty()) {
+            boolean filtered = !allSubjects.isEmpty();
+            TextView title = emptyState.findViewById(R.id.tvEmptyMessage);
+            TextView hint = emptyState.findViewById(R.id.tvEmptySubMessage);
+            title.setText(filtered ? R.string.subject_empty_filtered : R.string.subject_empty_title);
+            hint.setText(filtered ? R.string.subject_empty_filter_hint : R.string.subject_empty_add_hint);
+            hint.setVisibility(filtered || AccessPolicy.can(dbHelper, AccessPolicy.Action.SUBJECT_CREATE, null)
+                    ? View.VISIBLE : View.GONE);
+        }
         emptyState.setVisibility(subjects.isEmpty() ? View.VISIBLE : View.GONE);
         recycler.setVisibility(subjects.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -391,10 +400,31 @@ public class SubjectListFragment extends Fragment {
         }
         PopupMenu popup = new PopupMenu(requireContext(), anchor);
         popup.getMenuInflater().inflate(R.menu.menu_subject_options, popup.getMenu());
+        if (canAccessSubject(subject, AccessPolicy.Action.ATTENDANCE)) {
+            popup.getMenu().findItem(R.id.action_qr_attendance).setVisible(
+                    QrAttendanceActivity.available(requireContext(), subject.getSubjectId()));
+            popup.getMenu().findItem(R.id.qr_local_hint).setVisible(
+                    !new com.iritech.irissample.sync.data.AndroidSyncPrefs(requireContext()).isServerMode());
+        }
+        popup.getMenu().findItem(R.id.action_class_accounts).setVisible(
+                canAccessSubject(subject, AccessPolicy.Action.SUBJECT_VIEW)
+                        && TermApi.allowed(requireContext(), subject.getSubjectId(), true));
         MenuItem assign = popup.getMenu().findItem(R.id.action_assign_instructor);
         if (assign != null) assign.setVisible("SUPER_ADMIN".equals(currentRole));
         popup.getMenu().findItem(R.id.action_new_term).setVisible(!DemoData.SUBJECT_ID.equals(subject.getSubjectId()));
         popup.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_class_accounts) {
+                if (canAccessSubject(subject, AccessPolicy.Action.SUBJECT_VIEW)
+                        && TermApi.allowed(requireContext(), subject.getSubjectId(), true))
+                    startActivity(TermApi.intent(requireContext(), subject.getSubjectId(), true));
+                return true;
+            }
+            if (item.getItemId() == R.id.action_qr_attendance) {
+                if (canAccessSubject(subject, AccessPolicy.Action.ATTENDANCE)
+                        && QrAttendanceActivity.available(requireContext(), subject.getSubjectId()))
+                    startActivity(QrAttendanceActivity.intent(requireContext(), subject.getSubjectId()));
+                return true;
+            }
             if (item.getItemId() == R.id.action_new_term) {
                 if (canAccessSubject(subject, AccessPolicy.Action.SUBJECT_EDIT))
                     NewTermDialog.show(requireActivity(), subject.getSubjectId(), this::loadSubjects);

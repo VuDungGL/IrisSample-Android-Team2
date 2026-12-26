@@ -173,9 +173,20 @@ public class StudentListActivity extends AppCompatActivity {
         }
         findViewById(R.id.btnAddStudent).setVisibility(View.GONE);
         findViewById(R.id.btnIdentify).setVisibility(View.VISIBLE);
+        updateQrButton();
+        findViewById(R.id.btnQrAttendance).setOnClickListener(v -> {
+            if (AccessPolicy.matchesIntentEmail(getIntent())
+                    && QrAttendanceActivity.available(this, currentSubjectId))
+                startActivity(QrAttendanceActivity.intent(this, currentSubjectId));
+        });
         View more = findViewById(R.id.btnCourseMore);
         more.setVisibility(View.VISIBLE);
         more.setOnClickListener(v -> showCourseMenu());
+    }
+
+    private void updateQrButton() {
+        findViewById(R.id.btnQrAttendance).setVisibility(AccessPolicy.matchesIntentEmail(getIntent())
+                && QrAttendanceActivity.available(this, currentSubjectId) ? View.VISIBLE : View.GONE);
     }
 
     private void showCourseMenu() {
@@ -187,17 +198,48 @@ public class StudentListActivity extends AppCompatActivity {
             labels.add(getString(R.string.exception_title));
             actions.add(() -> startActivity(AttendanceExceptionActivity.intent(this, currentSubjectId)));
         }
+        boolean review = AccessPolicy.matchesIntentEmail(getIntent())
+                && TermApi.allowed(this, currentSubjectId, false);
+        if (review && TermApi.allowed(this, currentSubjectId, true)) {
+            labels.add(ClassAccountsActivity.TITLE);
+            actions.add(() -> openTermScreen(true));
+        }
+        int reviewIndex = labels.size();
+        if (review) {
+            labels.add("Duyệt khuôn mặt (…)");
+            actions.add(() -> openTermScreen(false));
+        }
         labels.add("Kiểm tra đột xuất");
         actions.add(() -> startActivity(SpotCheckActivity.intent(this, currentSubjectId)));
         // The hidden buttons keep their own permission checks and enabled state.
         addButtonAction(labels, actions, R.id.btnAddStudent);
         addButtonAction(labels, actions, R.id.btnExport);
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.course_more)
-                .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
+        if (!online) {
+            labels.add("Điểm danh QR cần chế độ máy chủ");
+            actions.add(() -> AppNotice.makeText(this, QrAttendanceActivity.LOCAL_HINT, Toast.LENGTH_LONG).show());
+        }
+        android.widget.ArrayAdapter<CharSequence> menu = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, labels);
+        androidx.appcompat.app.AlertDialog options = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.course_more).setAdapter(menu, (dialog, which) -> {
                     if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)
                             || online != syncPrefs.isServerMode()) return;
                     actions.get(which).run();
                 }).show();
+        if (review) {
+            okhttp3.Call count = TermApi.request(this, currentSubjectId, "face-requests", null, (data, error) -> {
+                if (isDestroyed() || isFinishing() || !options.isShowing()) return;
+                org.json.JSONArray items = data == null ? null : data.optJSONArray("items");
+                labels.set(reviewIndex, items == null ? "Duyệt khuôn mặt" : "Duyệt khuôn mặt (" + items.length() + ")");
+                menu.notifyDataSetChanged();
+            });
+            options.setOnDismissListener(dialog -> { if (count != null) count.cancel(); });
+        }
+    }
+
+    private void openTermScreen(boolean accounts) {
+        if (AccessPolicy.matchesIntentEmail(getIntent()) && TermApi.allowed(this, currentSubjectId, accounts))
+            startActivity(TermApi.intent(this, currentSubjectId, accounts));
     }
 
     private void addButtonAction(List<CharSequence> labels, List<Runnable> actions, int id) {
@@ -1370,6 +1412,7 @@ public class StudentListActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (currentSubjectId != null) updateQrButton();
         reloadStudents(currentSubjectId);
         com.iritech.irissample.sync.worker.SyncWorkScheduler.startForegroundAutoSync(
                 this, () -> reloadStudents(currentSubjectId));

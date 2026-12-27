@@ -62,6 +62,8 @@ public class TokenAuthenticator implements Authenticator {
         String path = response.request().url().encodedPath();
 
         if (path.endsWith("/auth/login")
+                || path.endsWith("/auth/face-verify")
+                || path.endsWith("/student/me/change-password")
                 || path.endsWith("/auth/refresh")) {
             return null;
         }

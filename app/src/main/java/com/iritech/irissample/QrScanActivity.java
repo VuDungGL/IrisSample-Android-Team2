@@ -33,14 +33,15 @@ public class QrScanActivity extends AppCompatActivity {
     static final String TITLE = "Quét mã điểm danh";
     static final int FACE = 201;
     private static final int CAMERA = 202;
-    private enum Phase { SCAN, READING, READY, CAPTURE, SENDING, DONE, ERROR }
+    private enum Phase { CAPABILITIES, SCAN, READING, READY, CAPTURE, SENDING, DONE, ERROR }
 
     /** Chỉ giữ vé và trạng thái trong bộ nhớ qua lần đổi cấu hình. */
     public static final class Flow extends ViewModel implements QrApi.Callback {
         android.content.Context app;
         StudentSession owner;
-        Phase phase = Phase.SCAN;
-        String ticket, id, name, message, time;
+        Phase phase = Phase.CAPABILITIES;
+        String ticket, id, name, message, time, date;
+        boolean closed, uncertain;
         boolean already, denied, needsRegistration;
         long deadline;
         Call request;
@@ -48,8 +49,10 @@ public class QrScanActivity extends AppCompatActivity {
 
         @Override public void onResult(JSONObject data, String error, int attemptsLeft) {
             request = null;
+            if (closed || owner != StudentSession.current(app)) { ticket = null; return; }
             if (error == null) {
-                if (phase == Phase.READING) scanned(data);
+                if (phase == Phase.CAPABILITIES) phase = Phase.SCAN;
+                else if (phase == Phase.READING) scanned(data);
                 else if (phase == Phase.SENDING) success(data);
             } else if ("UNAUTHORIZED".equals(error)) {
                 synchronized (StudentSession.class) {
@@ -58,23 +61,17 @@ public class QrScanActivity extends AppCompatActivity {
             } else {
                 needsRegistration = "FACE_NOT_REGISTERED".equals(error);
                 boolean retry = "INVALID_FACE".equals(error)
+                        || error.startsWith("FACE_QUALITY_FAILED") || "FACE_NOT_DETECTED".equals(error)
+                        || "MULTIPLE_FACES".equals(error)
                         || "FACE_NOT_MATCHED".equals(error) && attemptsLeft > 0;
+                uncertain = "RESULT_UNKNOWN".equals(error);
                 fail(QrApi.message(error, attemptsLeft), retry);
             }
             changed.setValue(true);
         }
 
-        private static boolean missing(JSONObject data, String... keys) {
-            for (String key : keys) {
-                if (!(data.opt(key) instanceof String) || data.optString(key).trim().isEmpty()) return true;
-            }
-            return false;
-        }
-
         void scanned(JSONObject data) {
-            int seconds = data.optInt("ticket_seconds");
-            if (missing(data, "subject_id", "subject_name", "ticket") || seconds <= 0 || seconds > 120
-                    || !(data.opt("already_checked_in") instanceof Boolean)) {
+            if (!QrResponseContract.scan(data)) {
                 fail(QrApi.message("INVALID_RESPONSE", -1), false);
                 return;
             }
@@ -82,22 +79,20 @@ public class QrScanActivity extends AppCompatActivity {
             name = data.optString("subject_name");
             ticket = data.optString("ticket");
             already = data.optBoolean("already_checked_in");
-            deadline = SystemClock.elapsedRealtime() + seconds * 1000L;
+            deadline = SystemClock.elapsedRealtime() + data.optInt("ticket_seconds") * 1000L;
             phase = Phase.READY;
             message = null;
         }
 
         void success(JSONObject data) {
-            String status = data.optString("status");
-            if (missing(data, "subject_id", "subject_name", "checkin_time", "checkin_date")
-                    || !data.optString("subject_id").equals(id)
-                    || !("created".equals(status) || "already_exists".equals(status))) {
+            if (!QrResponseContract.receipt(data, id)) {
                 fail(QrApi.message("INVALID_RESPONSE", -1), false);
                 return;
             }
             name = data.optString("subject_name");
             time = data.optString("checkin_time");
-            already = "already_exists".equals(status);
+            date = data.optString("checkin_date");
+            already = "already_exists".equals(data.optString("status"));
             ticket = null;
             phase = Phase.DONE;
         }
@@ -109,6 +104,7 @@ public class QrScanActivity extends AppCompatActivity {
         }
 
         @Override protected void onCleared() {
+            closed = true;
             if (request != null) request.cancel();
             ticket = null;
         }
@@ -133,6 +129,8 @@ public class QrScanActivity extends AppCompatActivity {
         body = FeatureUi.screen(this, TITLE);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
         flow.changed.observe(this, changed -> render());
+        if (flow.phase == Phase.CAPABILITIES && flow.request == null)
+            flow.request = QrApi.capabilities(flow.owner, flow);
         render();
     }
 
@@ -172,6 +170,10 @@ public class QrScanActivity extends AppCompatActivity {
         stopCamera();
         body.removeAllViews();
         switch (flow.phase) {
+            case CAPABILITIES:
+                body.addView(new ProgressBar(this));
+                note("Đang kiểm tra hỗ trợ QR của máy chủ…");
+                break;
             case SCAN:
                 if (foreground) showScanner();
                 break;
@@ -196,6 +198,10 @@ public class QrScanActivity extends AppCompatActivity {
                 break;
             case ERROR:
                 note(flow.message);
+                if (flow.uncertain) {
+                    action("Về trang chủ kiểm tra lịch sử", () -> { setResult(RESULT_OK); finish(); });
+                    break;
+                }
                 if (flow.needsRegistration) {
                     action(StudentFaceModel.TITLE, () -> {
                         setResult(StudentFaceModel.OPEN_FACE);
@@ -257,12 +263,12 @@ public class QrScanActivity extends AppCompatActivity {
                 .putExtra(FaceCaptureActivity.EXTRA_MODE, FaceCaptureActivity.MODE_QR_CHECKIN)
                 .putExtra(FaceCaptureActivity.EXTRA_QR_IDENTITY, flow.owner.qrIdentity)
                 .putExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, true)
-                .putExtra(FaceCaptureActivity.EXTRA_ENABLE_MBF, true), FACE);
+                .putExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, true), FACE);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         if (request != FACE) { super.onActivityResult(request, result, data); return; }
-        float[] vector = data == null ? null : data.getFloatArrayExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
+        byte[] photo = data == null ? null : data.getByteArrayExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
         try {
             if (!current() || flow.phase != Phase.CAPTURE || expired()) return;
             if (result != RESULT_OK || data == null) {
@@ -270,21 +276,25 @@ public class QrScanActivity extends AppCompatActivity {
             } else if (data.getBooleanExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, true)) {
                 flow.fail("Chưa xác nhận được người thật. Hãy nhìn vào camera và làm lại theo hướng dẫn.", true);
             } else if (!data.getBooleanExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, false)
-                    || !Mbf512SimilarityCalculator.isValidEmbedding(vector)) {
+                    || !PhotoUpload.validLiveJpeg(photo)) {
                 flow.fail(QrApi.message("INVALID_FACE", -1), true);
             } else {
                 flow.phase = Phase.SENDING;
-                submit(vector);
+                submit(photo);
             }
             render();
         } finally {
-            if (vector != null) Arrays.fill(vector, 0f);
-            if (data != null) data.removeExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
+            if (photo != null) Arrays.fill(photo, (byte) 0);
+            if (data != null) {
+                data.removeExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
+                data.removeExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
+                data.removeExtra(FaceCaptureActivity.RESULT_R50_EMBEDDING);
+            }
         }
     }
 
-    void submit(float[] embedding) {
-        flow.request = QrApi.checkin(flow.owner, flow.ticket, embedding, flow);
+    void submit(byte[] photo) {
+        flow.request = QrApi.checkin(flow.owner, flow.ticket, photo, flow);
     }
 
     private void course(boolean done) {
@@ -302,7 +312,7 @@ public class QrScanActivity extends AppCompatActivity {
         else ring.show(40, 20, "1/2", "Đã quét mã");
         line(card, done ? (flow.already ? "Đã điểm danh trước đó" : "Điểm danh thành công") : "Môn học", ink, 15);
         line(card, flow.name, ink, 21);
-        line(card, done ? flow.time : flow.id, ink, 16);
+        line(card, done ? flow.date + " " + flow.time : flow.id, ink, 16);
     }
 
     private void line(LinearLayout card, String text, int color, int size) {

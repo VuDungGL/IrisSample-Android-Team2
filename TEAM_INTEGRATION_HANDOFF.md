@@ -1,0 +1,36 @@
+# Team integration handoff
+
+Baseline/branch và tiến độ chính xác: xem R50_INTEGRATION_CHECKPOINT.md. Không commit/push/merge. Không sửa Backend. Chỉ số native là phép đo synthetic contract trên emulator mới, không accuracy/liveness.
+
+| Nhóm | Phần đã có / vấn đề | Bằng chứng / tái hiện | Trạng thái / hành động |
+|---|---|---|---|
+| 2 | R50 Android, separate storage v28, atomic write, scoped delete, legacy alignment, server photo flows, pending auth, identify/summary/count/unenroll | Source diff +51 focused tests PASS +32 native/database case PASS; R50 DB14 rerun PASS với rollback enrollment thật | Tiếp tục full regression/review/lifecycle/manual; không coi implementation là mọi case PASS |
+| 2 | Windows chặn Robolectric native DLL | Baseline1197/292pass/905fail; full cuối1245/340pass/905fail; ba fixture thiếu actor đã sửa, no new failing case sau mapping hai QR tên đổi; class ServerFace sau UI fixture6pass/8nativefail | Environment blocker; không disable test/assertion; Android QA isolated bổ sung bằng chứng; chưa nghiệm thu905 case thất bại |
+| 2/3 | Stress R50 synthetic | 500/500 inference PASS,mean393.993ms/P95509.858ms/PSS317713KiB; log r50-stress500-instrumentation.log | Không accuracy/liveness/leak/CPU claim; host có full JVM workload đồng thời; không so hai môi trường như cùng điều kiện |
+| 2 | Phát hành model lớn chưa thống nhất | Asset174383860 bytes vượt100MB; không có LFS policy; model local untracked | Cần người dùng/team thống nhất distribution trước PR; không stage weights vào Git thường |
+| 1 | URL test khả năng sai domain | DOCX đưa trycloudflare.ccom; chưa thực hiện request thật | Xác nhận URL HTTPS chính xác và QA accounts/permissions; không tự sửa domain |
+| 1 | Server exact photo contract và auth two-step | Ma trận API; loopback tests xác minh Android request; chưa live | Team1 chạy cùng QA: capability seven fields, photo-only202, multipart ticket/image, verified official tokens, 200/201/204, schema errors |
+| 1 | IRIAEGIS_CONTEXT_V1 chưa có field/detail | DOCX chỉ nêu tên context_contract | Xác nhận payload bắt buộc nếu có; Android không tự thêm location tracking hoặc permissions |
+| 1 | Token revocation, account disable/reactivate/password change | Android clear/refresh guards có source/tests; chưa test Server lifecycle | Dùng tài khoản QA xác nhận old access/refresh không hồi sinh, callback stale không publish |
+| 3 | Identity/preprocessing equivalence Android/Server | SHA4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43; native metadata/input/output PASS | Cung cấp server model hash/input normalization/RGB/alignment evidence; không suy đoán cùng embedding space chỉ vì512D |
+| 3 | Legacy conversion và threshold | Source cũ resize-only trong indexR50LegacyPhoto; caller syncR50 chưa có; threshold0.40 | Android mới dùng one face/five landmarks/alignment worker; xác minh ảnh QA cũ thật; không thay threshold để ép PASS |
+| 3 | Source handoff risks confirmed by reading | deleteFaceEmbedding cũ không R50; AddStudent lưu student rồiR50 riêng; RESULT_MBF dùng cho active model | Android mới tách result/type và atomic transaction; native rollback/delete/type-scope tests PASS. Không tuyên bố đã tái hiện mọi bug source cũ trên Server |
+| 4 | Active/passive liveness và StreamSecurity giữ nguyên | Hash protected files, FaceCapture gate; emulator có camera none, security gate chặn môi trường không an toàn | Cần thiết bị thật/QA được xác nhận để kiểm camera/live replay/occlusion/background; không bypass emulator/root/hook policy |
+| 4 | Static photo không chứng minh mọi spoof | DOCX có SPOOF_DETECTED chỉ khi upstream cung cấp | Xác nhận giới hạn anti-spoof; không tuyên bố ảnh tĩnh phát hiện mọi giả mạo |
+| 5 | Identify/duplicate consistency | Wire tests subject_id/image only, 201created/200already_exists official time; chưa live | Test QR→identify, identify→QR, hai thiết bị đồng thời, timeout; mỗi student/course/day một lượt, giữ giờ cũ |
+| 5 | Summary/count/unenroll consistency Android/Web | Typed null metrics, REST count, DELETE204; HTTP/DTO PASS | Đối chiếu schedule, date range, overnight, pending session absences, null rate; history giữ sau unenrollment; Web khác0/null không ép đồng nhất |
+
+Không gửi tệp này cho ai bằng tool. Đây là tài liệu local để người dùng review, không chứa account thật/token/ticket/password/ảnh mặt/vector thật. Full/stress500 đã xong; emulator QA tạm đã đóng14:58, mayA/mayB không thay đổi. Terminal probe2062 cũ chưa completion, không phải test/build đang chạy; không kill process chung để dọn mù. Manual checklist136case chưa được nghiệm thu toàn bộ.
+
+## Phase2 handoff — user review, chưa gửi cho nhóm nào
+
+- Nhóm2: sửa4finding có chứng cứ: QR session defaults/coercion; QR scan/receipt/status validation; preview JPEG đọc có giới hạn; text resources.14fileAndroid delta so entry,18testmới. Focused63/63PASS; affected36(20PASS/16nativeFAIL). Debug/QA vàtestAPKbuildPASS; lintDebug0error/684warning,lintQA0error/690warning. FullPhase2 một lượt đang chạy khi ghi mục này, số cuối đọc QA report/checkpoint.
+- QA/CI owner: phân tích baseline→Phase1 từngidentity đã cóA292/B866/E48/I39,D/F/G0.39variation cùngnative family, không bằng chứng39regression.898direct env +1assertion cóworkerDLLerror,6graphicssecondary chưa đủroot. CSV1245identities cócause/stage/stackfingerprints. Cần runner được phép để chạy tới business assertions; không đổiWindowssecurity. WorkflowUbuntu hiện có, chưa chạy remote và cầnSDK36/modeldistribution hợp lệ.
+- Nhóm1: Live tất cả **BLOCKED_PENDING_EXTERNAL_INFORMATION** theo user, đểPhase3. Không sửa/gọi `.ccom`. Cần URL/API deploy/version/QAroles/course/context. Xác nhận JPEG preview response phù hợpclientcap5MiB; nếu Server convert ảnh lớn hơn, thống nhất budget riêng có evidence. Không đổiBackend trongPhase2.
+- Nhóm3/repo owner: localhash đúng,ORTAAR4ABI;native32/stress500 evidencePhase1 reused vìsourcekhôngđổi. Weightprovenance/license/redistribution chưa có; đọc distributionplan A/B/C,khôngLFS/upload/stage. ExactServer preprocessing/model equivalence vàrealaccuracy vẫn cần.
+- Nhóm4: gates/active/passive/capture nonce/session giữnguyên; khôngclaimreal-liveness. Physicaldevice/emulatorcapability cần xác minh,khôngtắtguardhoặcđặtflagPASSđểtiệnQA.
+- Nhóm5: WebQA/version/account/course thiếu; Android DTO/wire chưa chứng minh cross-platform duplicate/count/summary/unenroll/history. GiữWeb code và overnight policy gốc; phối hợp1/5 ởPhase3.
+- Release owner: assembleRelease vàlintRelease bị **BLOCKED_RELEASE_SIGNING** tạiguardhiệnhữu. Không dùng-x/khóadebug để vượt. R8/release runtime/lint vẫn chưa xác minh. QAAPKsignature verifyexit0,warningMETA-INFapp-metadata được giữ tronglog; reviewphá tiếng ký riêng trước release.
+- Người dùng: manualguide giữ136case,96P0/32P1/8P2 vàplaybookmayA/mayB/backup/appId/signature/cài mớiQA/Local/Server/Web/camera thật. Agent khôngboot/cài/wipe mayA/mayB. Không đưa password/token/photo/vector vào screenshots/log/PR. Emulator tạm đãđóng;khôngemulatorPhase2.
+
+Tài liệu mới: R50_UNIT_TEST_FAILURE_ANALYSIS.md, R50_MODEL_DISTRIBUTION_PLAN.md, R50_PHASE2_QA_REPORT.md, R50_RELEASE_READINESS_CHECKLIST.md. Source/docs đểreviewlocal; release/merge/PRacceptance hiệnNO-GO. Khôngstage/commit/push/merge/PR; không sửa thưmụchandoff cũ. Full/giới hạn cuối xemcheckpoint đểkhôngcoi taskrunninglàPASS.

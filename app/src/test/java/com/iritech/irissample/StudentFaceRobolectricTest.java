@@ -36,7 +36,7 @@ public class StudentFaceRobolectricTest {
             super.onCreate(bundle);
         }
         @Override void refreshFace(StudentFaceModel model) {
-            model.apply(false, 200, "{\"registered\":false,\"pending\":false}");
+            model.apply(false, 200, "{\"registered\":false,\"pending\":false,\"needs_update\":false}");
         }
     }
 
@@ -66,7 +66,7 @@ public class StudentFaceRobolectricTest {
     @Test public void onlyLoggedInStudentMayCaptureOnceAndMustPassLiveness() {
         StudentFaceModel model = new StudentFaceModel();
         model.attach(StudentSession.current(app));
-        model.apply(false, 200, "{\"registered\":false,\"pending\":false}");
+        model.apply(false, 200, "{\"registered\":false,\"pending\":false,\"needs_update\":false}");
         Intent capture = model.capture(app);
         assertNotNull(capture);
         assertTrue(capture.getBooleanExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, false));
@@ -90,7 +90,7 @@ public class StudentFaceRobolectricTest {
         model.apply(true, 429, "{}");
         assertTrue(model.error.contains("5 yêu cầu"));
         assertTrue(StudentFaceModel.message("FACE_ALREADY_REGISTERED").contains("giảng viên"));
-        model.apply(false, 200, "{\"registered\":true,\"pending\":false}");
+        model.apply(false, 200, "{\"registered\":true,\"pending\":false,\"needs_update\":false}");
         assertNull(model.capture(app));
     }
 
@@ -118,7 +118,7 @@ public class StudentFaceRobolectricTest {
             model.apply(true, 202, "{\"pending\":true}");
             assertEquals("Chờ giảng viên duyệt", hint.getText().toString());
             TermRenderRobolectricTest.save(screen, night, "cho-duyet");
-            model.apply(false, 200, "{\"registered\":true,\"pending\":false}");
+            model.apply(false, 200, "{\"registered\":true,\"pending\":false,\"needs_update\":false}");
             assertEquals("Đã đăng ký", hint.getText().toString());
             assertFalse(row.isClickable());
         } finally {

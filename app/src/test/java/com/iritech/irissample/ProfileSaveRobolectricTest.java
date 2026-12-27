@@ -15,6 +15,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -76,7 +77,8 @@ public class ProfileSaveRobolectricTest {
         staged = File.createTempFile("temp_avatar_", ".jpg", FacePhotoFiles.directory(context, "admins"));
         Files.write(staged.toPath(), new byte[]{1, 2, 3, 4});
         set("photoPath", staged.getAbsolutePath());
-        float[] synthetic = new float[FaceSimilarityCalculator.VECTOR_DIMENSION]; synthetic[0] = 1;
+        // The profile capture field now carries R50; legacy192D must never be relabelled as R50.
+        float[] synthetic = new float[512]; synthetic[0] = 1;
         set("pendingFaceEmbedding", synthetic);
         worker = (ExecutorService) get("faceWorker");
     }
@@ -271,6 +273,19 @@ public class ProfileSaveRobolectricTest {
         }
         assertNotNull(path); assertTrue(new File(path).isFile());
         assertArrayEquals(new byte[]{1, 2, 3, 4}, Files.readAllBytes(new File(path).toPath()));
+        float[] expectedR50 = new float[512]; expectedR50[0] = 1;
+        com.iritech.irissample.database.face.FaceRepository faces =
+                com.iritech.irissample.database.face.FaceRepository.getInstance(context);
+        String id = db.getAdminIdByEmail(TEACHER);
+        ExecutorService reads = Executors.newSingleThreadExecutor();
+        try {
+            reads.submit(() -> {
+                assertArrayEquals(expectedR50, faces.getEmbeddingR50(id, "admins"), 0);
+                assertNull(faces.getEmbedding(id, "admins"));
+            }).get(30, TimeUnit.SECONDS);
+        } finally {
+            reads.shutdownNow();
+        }
         assertFalse(staged.exists()); assertEquals(path, get("photoPath"));
         assertNull(get("pendingFaceEmbedding")); assertFalse((Boolean) get("faceBusy"));
         assertFalse((Boolean) get("isEditMode")); assertFalse(screen.isFinishing());

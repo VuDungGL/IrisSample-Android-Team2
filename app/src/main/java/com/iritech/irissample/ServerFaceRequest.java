@@ -49,17 +49,25 @@ public final class ServerFaceRequest extends AndroidViewModel {
         final String studentId;
         final String checkinTime;
         final String checkinDate;
+        final String fullName;
+        final boolean already;
 
         State(Phase phase, String message) {
             this(phase, message, null, null, null);
         }
 
         State(Phase phase, String message, String studentId, String checkinTime, String checkinDate) {
+            this(phase, message, studentId, null, checkinTime, checkinDate, false);
+        }
+
+        State(Phase phase, String message, String studentId, String fullName, String checkinTime, String checkinDate, boolean already) {
             this.phase = phase;
             this.message = message;
             this.studentId = studentId;
             this.checkinTime = checkinTime;
             this.checkinDate = checkinDate;
+            this.fullName = fullName;
+            this.already = already;
         }
     }
 
@@ -70,6 +78,7 @@ public final class ServerFaceRequest extends AndroidViewModel {
     private interface ResponseError<T> {
         String get(T response);
     }
+    private interface ResponseState<T> { State get(T response); }
 
     private final MutableLiveData<State> state = new MutableLiveData<>(new State(Phase.IDLE, null));
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -77,6 +86,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
     private final ServerModeRepository repositoryOverride;
     private File activePhoto;
     private boolean cleared;
+    private retrofit2.Call<?> activeApiCall;
+    private ExistingStudentEnrollmentRepository requestOwner;
 
     public ServerFaceRequest(Application application) {
         this(application, null);
@@ -117,6 +128,16 @@ public final class ServerFaceRequest extends AndroidViewModel {
                 new State(Phase.SUCCESS, CHECKIN_SUCCESS, studentId, time, displayDateFormat.format(now)));
     }
 
+    void identify(String subjectId, File photo) {
+        this.<com.iritech.irissample.sync.model.FaceIdentifyResponse>submitResult(photo, true,
+                (repository, callback) -> activeApiCall = repository.identifyFaceOnline(subjectId, photo, callback),
+                response -> response != null && response.validFor(subjectId) ? null : INVALID_RESPONSE,
+                response -> new State(Phase.SUCCESS, Boolean.TRUE.equals(response.already_checked_in)
+                        ? "Sinh viên đã điểm danh trước đó" : CHECKIN_SUCCESS,
+                        response.student_id, response.full_name, response.checkin_time, response.checkin_date,
+                        Boolean.TRUE.equals(response.already_checked_in)));
+    }
+
     void register(String id, String name, String email, String phone, String subjectId, String password, File photo) {
         this.<JsonObject>submit(photo, false,
                 (repository, callback) -> repository.registerStudentOnline(
@@ -147,6 +168,11 @@ public final class ServerFaceRequest extends AndroidViewModel {
 
     private <T> void submit(File photo, boolean checkin, Upload<T> upload, ResponseError<T> responseError,
                             State success) {
+        submitResult(photo, checkin, upload, responseError, ignored -> success);
+    }
+
+    private <T> void submitResult(File photo, boolean checkin, Upload<T> upload, ResponseError<T> responseError,
+                                  ResponseState<T> success) {
         if (isUploading() || cleared) {
             if (checkin && photo != null && !ownsPhoto(photo.getPath())) FacePhotoFiles.deleteTemp(photo.getPath());
             return;
@@ -168,22 +194,26 @@ public final class ServerFaceRequest extends AndroidViewModel {
         long session = prefs.getSessionGeneration();
         String serverUrl = prefs.getServerUrl();
         activePhoto = photo;
+        requestOwner = new ExistingStudentEnrollmentRepository(getApplication(), null,
+                ExistingStudentEnrollmentRepository.identity(getApplication()));
         state.setValue(new State(Phase.UPLOADING, null));
         try {
             ServerModeRepository repository = repositoryOverride != null
                     ? repositoryOverride : new ServerModeRepository(getApplication());
             upload.send(repository, new ServerModeRepository.ApiCallback<T>() {
                 @Override public void onSuccess(T response) {
-                    main.post(() -> complete(photo, checkin, session, serverUrl, responseError.get(response), success));
+                    String error = responseError.get(response);
+                    State result = error == null ? success.get(response) : new State(Phase.ERROR, error);
+                    main.post(() -> complete(photo, checkin, session, serverUrl, error, result));
                 }
 
                 @Override public void onError(String message, String code) {
-                    main.post(() -> complete(photo, checkin, session, serverUrl, apiError(message, code, checkin), success));
+                    main.post(() -> complete(photo, checkin, session, serverUrl, apiError(message, code, checkin), null));
                 }
             });
         } catch (RuntimeException e) {
             Log.w("ServerFaceRequest", "Could not start online face request");
-            complete(photo, checkin, session, serverUrl, apiError(null, "SERVICE_UNAVAILABLE", checkin), success);
+            complete(photo, checkin, session, serverUrl, apiError(null, "SERVICE_UNAVAILABLE", checkin), null);
         }
     }
 
@@ -195,10 +225,12 @@ public final class ServerFaceRequest extends AndroidViewModel {
     private void complete(File photo, boolean checkin, long session, String serverUrl, String error, State success) {
         if (activePhoto != photo) return;
         if (!prefs.isServerMode() || prefs.isScopeInvalid() || prefs.getSessionGeneration() != session
-                || !Objects.equals(serverUrl, prefs.getServerUrl())) {
+                || !Objects.equals(serverUrl, prefs.getServerUrl()) || requestOwner != null && !requestOwner.sameIdentity()) {
             error = AUTH_REQUIRED;
         }
         activePhoto = null;
+        activeApiCall = null;
+        requestOwner = null;
         if (checkin || error == null || cleared) FacePhotoFiles.deleteTemp(photo.getPath());
         if (error == null) {
             try {
@@ -216,6 +248,9 @@ public final class ServerFaceRequest extends AndroidViewModel {
 
     @Override protected void onCleared() {
         cleared = true;
+        if (activeApiCall != null) activeApiCall.cancel();
+        // The request still owns its input until its completion callback, including cancellation.
+        // complete() cleans it without publishing to a cleared screen. Never delete a file being read.
     }
 
     static boolean isValidPhoto(File photo) {
@@ -234,6 +269,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
     /** Thong bao theo ma loi that cua server; null neu khong biet de dung cach cu. */
     private static String serverReason(String serverCode, boolean checkin) {
         if (serverCode == null) return null;
+        String face = com.iritech.irissample.network.FaceApiError.message(serverCode, -1);
+        if (face != null) return face;
         switch (serverCode) {
             case "FACE_MISMATCH":
             case "FACE_VERIFICATION_FAILED":
@@ -286,6 +323,7 @@ public final class ServerFaceRequest extends AndroidViewModel {
         String specific = serverReason(serverCode, checkin);
         if (specific != null) return specific;
         switch (raw) {
+            case "RESULT_UNKNOWN": return com.iritech.irissample.network.FaceApiError.message("RESULT_UNKNOWN", -1);
             case "HTTP_422": return checkin ? MISMATCH : "Dữ liệu đăng ký không hợp lệ.";
             case "HTTP_503": return SERVER_BUSY;
             case "HTTP_400": fallback = checkin ? "Dữ liệu điểm danh không hợp lệ." : "Dữ liệu đăng ký không hợp lệ."; break;

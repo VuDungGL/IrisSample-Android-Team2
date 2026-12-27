@@ -134,7 +134,7 @@ final class TermApi {
                     } else if (r.body() == null) {
                         deliver(null, null, "INVALID_RESPONSE");
                     } else if (photo != null) {
-                        byte[] bytes = r.body().bytes();
+                        byte[] bytes = PhotoResponse.readJpeg(r.body());
                         BitmapFactory.Options options = new BitmapFactory.Options();
                         options.inJustDecodeBounds = true;
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);

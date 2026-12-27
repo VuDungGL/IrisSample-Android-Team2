@@ -44,7 +44,7 @@ public class QrFlowRobolectricTest {
     private static final String SCAN = "{" + SUBJECT
             + ",\"ticket\":\"fixture\",\"ticket_seconds\":120,\"already_checked_in\":false}";
     private static final String SUCCESS = "{" + SUBJECT
-            + ",\"status\":\"created\",\"checkin_date\":\"2026-12-07\",\"checkin_time\":\"08:05\"}";
+            + ",\"status\":\"created\",\"checkin_date\":\"2026-12-07\",\"checkin_time\":\"08:05:00\"}";
     private static final String CODE = "IRIQR1.demo-session.12345.synthetic-for-render-only";
     private static final String QR = "{" + SUBJECT
             + ",\"qr_session_id\":\"demo-session\",\"code\":\"" + CODE + "\",\"refresh_in\":9,"
@@ -66,8 +66,8 @@ public class QrFlowRobolectricTest {
             setTheme(R.style.AppTheme_StudentDetail);
             super.onCreate(state);
         }
-        @Override void submit(float[] embedding) {
-            assertEquals(512, embedding.length);
+        @Override void submit(byte[] photo) {
+            assertEquals("image/jpeg", PhotoUpload.mediaType(photo));
             submissions++;
         }
     }
@@ -121,7 +121,7 @@ public class QrFlowRobolectricTest {
         assertEquals(5, parsed(200, QR).optJSONArray("recent").length());
         assertTrue(parsed(200, "{\"closed\":true}").optBoolean("closed"));
         assertEquals(120, parsed(200, SCAN).optInt("ticket_seconds"));
-        assertEquals("08:05", parsed(201, SUCCESS).optString("checkin_time"));
+        assertEquals("08:05:00", parsed(201, SUCCESS).optString("checkin_time"));
         assertEquals("already_exists", parsed(200, SUCCESS.replace("created", "already_exists")).optString("status"));
     }
 
@@ -207,24 +207,23 @@ public class QrFlowRobolectricTest {
         assertEquals(FaceCaptureActivity.class.getName(), capture.getComponent().getClassName());
         assertEquals(FaceCaptureActivity.MODE_QR_CHECKIN, capture.getStringExtra(FaceCaptureActivity.EXTRA_MODE));
         assertTrue(capture.getBooleanExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, false));
-        assertTrue(capture.getBooleanExtra(FaceCaptureActivity.EXTRA_ENABLE_MBF, false));
+        assertTrue(capture.getBooleanExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, false));
+        assertFalse(capture.getBooleanExtra(FaceCaptureActivity.EXTRA_ENABLE_MBF, false));
         assertEquals(StudentSession.current(scan).qrIdentity, capture.getStringExtra(FaceCaptureActivity.EXTRA_QR_IDENTITY));
         return scan;
     }
 
     private static Intent result(boolean failed) {
-        float[] synthetic = new float[512];
-        synthetic[0] = 1;
         return new Intent().putExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, true)
                 .putExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, failed)
-                .putExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING, synthetic);
+                .putExtra(FaceCaptureActivity.RESULT_FACE_JPEG, R50ContractFixtures.jpeg());
     }
 
     @Test public void doubleResultSubmitsOnce() throws Exception {
         Scan scan = startCapture();
         Intent data = result(false);
         scan.onActivityResult(Scan.FACE, Activity.RESULT_OK, data);
-        assertFalse(data.hasExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING));
+        assertFalse(data.hasExtra(FaceCaptureActivity.RESULT_FACE_JPEG));
         scan.onActivityResult(Scan.FACE, Activity.RESULT_OK, result(false));
         assertEquals(1, scan.submissions);
         controller.recreate();
@@ -240,7 +239,7 @@ public class QrFlowRobolectricTest {
         assertNotNull(find(scan.findViewById(android.R.id.content), "Quét lại"));
     }
 
-    @Test public void failedLivenessOverridesEvenAValidEmbedding() throws Exception {
+    @Test public void failedLivenessOverridesEvenAValidPhoto() throws Exception {
         Scan scan = startCapture();
         scan.onActivityResult(Scan.FACE, Activity.RESULT_OK, result(true));
         assertEquals(0, scan.submissions);
@@ -270,10 +269,13 @@ public class QrFlowRobolectricTest {
         assertNull(find(scan.findViewById(android.R.id.content), "Xác minh khuôn mặt"));
     }
 
-    @Test public void missingEmbeddingCannotFallBackToMatchFlag() throws Exception {
+    @Test public void missingPhotoCannotFallBackToMatchFlagOrEitherEmbedding() throws Exception {
         Scan scan = startCapture();
         Intent data = result(false);
-        data.removeExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
+        data.removeExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
+        float[] vector = new float[512]; vector[0] = 1;
+        data.putExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING, vector);
+        data.putExtra(FaceCaptureActivity.RESULT_R50_EMBEDDING, vector);
         scan.onActivityResult(Scan.FACE, Activity.RESULT_OK, data);
         assertEquals(0, scan.submissions);
     }

@@ -122,7 +122,7 @@ public final class SpotCheckActivity extends AppCompatActivity {
     }
 
     private void scan(String studentId) {
-        if (!FaceReferenceGuard.hasMbf512ReferenceFace(this, DatabaseHelper.getInstance(this), studentId)) {
+        if (!FaceReferenceGuard.canPrepareR50Reference(this, DatabaseHelper.getInstance(this), studentId)) {
             FaceReferenceGuard.showMissingReferenceDialog(this);
             return;
         }

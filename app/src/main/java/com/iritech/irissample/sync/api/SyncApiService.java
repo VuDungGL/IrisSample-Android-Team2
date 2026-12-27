@@ -14,6 +14,26 @@ import retrofit2.http.Query;
  * Interface Retrofit định nghĩa các endpoints đồng bộ của Backend
  */
 public interface SyncApiService {
+    @retrofit2.http.Multipart
+    @POST("api/v1/attendance/face/identify")
+    Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> identifyFaceOnline(
+            @retrofit2.http.Part("subject_id") okhttp3.RequestBody subject,
+            @retrofit2.http.Part okhttp3.MultipartBody.Part image);
+
+    @GET("api/v1/subjects/{subject_id}/attendance-summary")
+    Call<com.iritech.irissample.ServerCourseSummary> attendanceSummary(
+            @retrofit2.http.Path("subject_id") String subject,
+            @Query("date_from") String from, @Query("date_to") String to);
+
+    @GET("api/v1/subjects")
+    Call<JsonObject> subjects(@Query("limit") int limit, @Query("offset") int offset);
+
+    @GET("api/v1/subjects/{subject_id}")
+    Call<JsonObject> subject(@retrofit2.http.Path("subject_id") String subject);
+
+    @retrofit2.http.DELETE("api/v1/subjects/{subject_id}/students/{student_id}")
+    Call<Void> unenroll(@retrofit2.http.Path("subject_id") String subject,
+                        @retrofit2.http.Path("student_id") String student);
 
     @POST("api/v1/sync/push")
     Call<SyncPushResponse> pushChanges(@Body SyncPushRequest request);

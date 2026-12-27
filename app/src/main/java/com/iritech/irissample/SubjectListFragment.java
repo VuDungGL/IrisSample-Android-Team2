@@ -54,6 +54,7 @@ public class SubjectListFragment extends Fragment {
     private int quick;
     private ActiveCourses active = new ActiveCourses();
     private Bundle screenIdentity;
+    private ServerCourseApi serverCounts;
 
     @Nullable
     @Override
@@ -167,6 +168,7 @@ public class SubjectListFragment extends Fragment {
 
     @Override
     public void onPause() {
+        if (serverCounts != null) { serverCounts.cancel(); serverCounts = null; }
         com.iritech.irissample.sync.worker.SyncWorkScheduler.stopForegroundAutoSync();
         super.onPause();
     }
@@ -239,7 +241,8 @@ public class SubjectListFragment extends Fragment {
                             cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_SUBJECT_STATUS)),
                             instructorNameIndex >= 0 ? cursor.getString(instructorNameIndex) : null,
                             cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_SUBJECT_CREATED_AT)));
-                    subject.setStudentCount(cursor.getInt(cursor.getColumnIndexOrThrow("student_count")));
+                    subject.setStudentCount(new com.iritech.irissample.sync.data.AndroidSyncPrefs(requireContext()).isServerMode()
+                            ? -1 : cursor.getInt(cursor.getColumnIndexOrThrow("student_count")));
                     subject.setInTerm(active.ids.contains(subject.getSubjectId())
                             || active.undated.containsKey(subject.getSubjectId()));
                     allSubjects.add(subject);
@@ -248,6 +251,18 @@ public class SubjectListFragment extends Fragment {
         }
         buildInstructorFilter();
         filterSubjects();
+        if (serverCounts != null) { serverCounts.cancel(); serverCounts = null; }
+        if (new com.iritech.irissample.sync.data.AndroidSyncPrefs(requireContext()).isServerMode()) {
+            serverCounts = new ServerCourseApi(requireContext(), null);
+            serverCounts.counts((counts, error) -> {
+                if (!isAdded() || getView() == null || !hasScreenAccess() || error != null) return;
+                for (SubjectWithSchedules subject : allSubjects) {
+                    Integer count = counts.get(subject.getSubjectId());
+                    subject.setStudentCount(count == null ? -1 : count);
+                }
+                filterSubjects();
+            });
+        }
     }
 
     private void buildInstructorFilter() {

@@ -33,7 +33,8 @@ import java.util.Set;
  *
  * This class is independent of MobileFaceNet 192D.
  */
-public final class Mbf512EmbeddingHelper implements AutoCloseable {
+public final class Mbf512EmbeddingHelper implements Face512EmbeddingExtractor {
+    @Override public String getModelKey() { return FaceModelIdentity.ARCFACE_MBF_512; }
 
     private static final String MODEL_NAME = "w600k_mbf.onnx";
 

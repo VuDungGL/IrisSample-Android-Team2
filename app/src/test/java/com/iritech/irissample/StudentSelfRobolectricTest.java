@@ -369,6 +369,16 @@ public class StudentSelfRobolectricTest {
         assertShows(activity.getString(R.string.student_self_present_count, 0));
         for (String hidden : new String[]{"44", "47", "39"}) assertHides(hidden);
     }
+    @Test public void courseRateKeepsNullDistinctFromARealPercentage() throws Exception {
+        summary = SUMMARY.replace("\"present_count\":3", "\"present_count\":3,\"attendance_rate\":0.5");
+        launchCourses();
+        assertShows(activity.getString(R.string.student_course_rate, 50d));
+        assertShows(R.string.student_course_rate_unknown);
+        assertShows(activity.getString(R.string.student_self_present_count, 3));
+        assertShows(activity.getString(R.string.student_self_present_count, 0));
+        assertHides(" · " + activity.getString(R.string.student_course_rate, 0d));
+        for (String hidden : new String[]{"44", "47", "39"}) assertHides(hidden);
+    }
     @Test public void missingProfileValuesSayNotUpdated() throws Exception {
         details = "\"class_name\":null,\"login_email\":\"student@example.invalid\",\"email\":null,\"phone\":\"  \"";
         launch(); openProfile(); assertProfile();

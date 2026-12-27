@@ -400,7 +400,7 @@
                                 <LinearLayout style="@style/UiStatTile" android:layout_marginStart="6dp">
                                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
                                         <View android:layout_width="10dp" android:layout_height="10dp" android:background="@drawable/bg_stat_dot" android:backgroundTint="@color/colorSuccess" />
-                                        <TextView style="@style/UiStatLabel" android:text="Đúng giờ" />
+                                        <TextView android:id="@+id/txtStatLabel2" style="@style/UiStatLabel" android:text="@string/attendance_stat_on_time" />
                                     </LinearLayout>
                                     <TextView android:id="@+id/txtStatRow2" style="@style/UiStatValue" android:text="--" />
                                 </LinearLayout>
@@ -415,7 +415,7 @@
                                 <LinearLayout style="@style/UiStatTile" android:layout_marginEnd="6dp">
                                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
                                         <View android:layout_width="10dp" android:layout_height="10dp" android:background="@drawable/bg_stat_dot" android:backgroundTint="@color/colorWarning" />
-                                        <TextView style="@style/UiStatLabel" android:text="Đi muộn" />
+                                        <TextView android:id="@+id/txtStatLabel3" style="@style/UiStatLabel" android:text="@string/attendance_stat_late" />
                                     </LinearLayout>
                                     <TextView android:id="@+id/txtStatRow3" style="@style/UiStatValue" android:text="--" />
                                 </LinearLayout>
@@ -423,7 +423,7 @@
                                 <LinearLayout style="@style/UiStatTile" android:layout_marginStart="6dp">
                                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
                                         <View android:layout_width="10dp" android:layout_height="10dp" android:background="@drawable/bg_stat_dot" android:backgroundTint="@color/colorError" />
-                                        <TextView style="@style/UiStatLabel" android:text="Vắng mặt" />
+                                        <TextView android:id="@+id/txtStatLabel4" style="@style/UiStatLabel" android:text="@string/attendance_stat_absent" />
                                     </LinearLayout>
                                     <TextView android:id="@+id/txtStatRow4" style="@style/UiStatValue" android:text="--" />
                                 </LinearLayout>

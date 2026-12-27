@@ -76,6 +76,7 @@ public class StudentSelfActivity extends AppCompatActivity {
     private String courseQuery = "";
     private StudentSelfApi.CoursePage coursePage;
     private final Map<String, Integer> present = new HashMap<>();
+    private final Map<String, StudentSelfApi.CourseSummary> courseSummaries = new HashMap<>();
     private String draftEmail, draftPhone;
     private EditText contactEmail, contactPhone;
     private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -422,6 +423,7 @@ public class StudentSelfActivity extends AppCompatActivity {
     private void courses(StudentSelfApi.CoursePage body, int generation) {
         this.coursePage = body;
         this.present.clear();
+        this.courseSummaries.clear();
         if (body.items.isEmpty()) {
             FeatureUi.text(this.content, getString(R.string.student_self_empty));
         } else {
@@ -449,6 +451,7 @@ public class StudentSelfActivity extends AppCompatActivity {
             extra(this.api.summary(), generation, (summary) -> {
                 if (summary.items != null && this.session.studentId.equals(summary.student_id)) {
                     for (StudentSelfApi.CourseSummary item : summary.items) {
+                        if (item != null && item.subject_id != null) this.courseSummaries.put(item.subject_id, item);
                         if (item != null && item.present_count != null) {
                             this.present.put(item.subject_id, item.present_count);
                         }
@@ -517,6 +520,17 @@ public class StudentSelfActivity extends AppCompatActivity {
         set(card, R.id.studentCourseDates, !blank(course.semester_start_date) && !blank(course.semester_end_date) ? day(course.semester_start_date) + " – " + day(course.semester_end_date) : null);
         Integer count = (Integer)this.present.get(course.subject_id);
         set(card, R.id.studentCoursePresent, count == null ? null : getString(R.string.student_self_present_count, new Object[]{count}));
+        StudentSelfApi.CourseSummary summary = courseSummaries.get(course.subject_id);
+        if (summary != null) {
+            String rate = summary.attendance_rate == null || !Double.isFinite(summary.attendance_rate)
+                    || summary.attendance_rate < 0 || summary.attendance_rate > 1
+                    ? getString(R.string.student_course_rate_unknown)
+                    : getString(R.string.student_course_rate, summary.attendance_rate * 100);
+            String presence = count == null ? getString(R.string.student_course_presence_unknown)
+                    : getString(R.string.student_self_present_count, count);
+            // Preserve Student Role's existing card: present count and nullable rate, no absence totals.
+            set(card, R.id.studentCoursePresent, getString(R.string.student_course_presence_rate, presence, rate));
+        }
         IrisRing ring = (IrisRing)card.findViewById(R.id.studentCourseRing);
         if (count == null) {
             ring.show(0, 0, "–", "");
@@ -659,6 +673,7 @@ public class StudentSelfActivity extends AppCompatActivity {
             else refreshFace(faces);
         };
         if (status == StudentFaceModel.State.MISSING) action = this::captureFace;
+        if (status == StudentFaceModel.State.NEEDS_UPDATE) action = this::captureFace;
         if (status == StudentFaceModel.State.PENDING) action = () ->
                 new AlertDialog.Builder(this).setTitle("Gửi lại ảnh?")
                         .setMessage("Ảnh mới sẽ thay thế ảnh đang chờ giảng viên duyệt. Mỗi ngày bạn có thể gửi tối đa 5 lần.")

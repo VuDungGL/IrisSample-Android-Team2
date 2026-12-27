@@ -75,7 +75,35 @@ public class ServerModeRepository {
     }
 
     public ServerModeRepository(Context context) {
-        this.apiService = SyncApiFactory.createService(new AndroidSyncPrefs(context));
+        this.apiService = SyncApiFactory.createPhotoService(context);
+    }
+
+    public Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> identifyFaceOnline(String subject, File photo, ApiCallback<com.iritech.irissample.sync.model.FaceIdentifyResponse> callback) {
+        if (photo == null || !photo.isFile() || photo.length() <= 0 || photo.length() > com.iritech.irissample.PhotoUpload.MAX_BYTES) {
+            callback.onError("Ảnh không hợp lệ hoặc vượt quá 5 MiB", "INVALID_PHOTO"); return null;
+        }
+        Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> pending = apiService.identifyFaceOnline(
+                MultipartHelper.createTextBody(subject), MultipartHelper.prepareImagePart("image", photo));
+        pending.enqueue(new Callback<com.iritech.irissample.sync.model.FaceIdentifyResponse>() {
+                    @Override public void onResponse(Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> call,
+                            Response<com.iritech.irissample.sync.model.FaceIdentifyResponse> response) {
+                        com.iritech.irissample.sync.model.FaceIdentifyResponse result = response.body();
+                        if ((response.code() == 201 || response.code() == 200) && result != null && result.validFor(subject)
+                                && (response.code() == 201) == Boolean.TRUE.equals(result.created)) callback.onSuccess(result);
+                        else {
+                            String raw = "";
+                            try { if (response.errorBody() != null) raw = response.errorBody().string(); }
+                            catch (IOException ignored) { }
+                            com.iritech.irissample.network.FaceApiError error =
+                                    com.iritech.irissample.network.FaceApiError.parse(response.code(), raw);
+                            callback.onError(error.message(), "HTTP_" + response.code() + ":" + error.key());
+                        }
+                    }
+                    @Override public void onFailure(Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> call, Throwable failure) {
+                        callback.onError(null, "RESULT_UNKNOWN");
+                    }
+                });
+        return pending;
     }
 
     /**

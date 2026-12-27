@@ -13,7 +13,7 @@ import com.iritech.irissample.database.StudentDao;
 import com.iritech.irissample.database.StudentEntity;
 import com.iritech.irissample.database.StudentSchema;
 
-@Database(entities = {StudentEntity.class, FaceEmbeddingEntity.class},
+@Database(entities = {StudentEntity.class, FaceEmbeddingEntity.class, R50EmbeddingEntity.class},
         version = StudentSchema.VERSION, exportSchema = true)
 @TypeConverters({FaceEmbeddingConverter.class})
 public abstract class FaceDatabase extends RoomDatabase {
@@ -36,6 +36,12 @@ public abstract class FaceDatabase extends RoomDatabase {
             db.execSQL("ALTER TABLE students ADD COLUMN embedding_512_source_sha TEXT");
         }
     };
+    public static final Migration MIGRATION_27_28 = new Migration(27, 28) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL(StudentSchema.CREATE_R50);
+            db.execSQL(StudentSchema.CREATE_R50_INDEX);
+        }
+    };
 
     public abstract FaceEmbeddingDao faceEmbeddingDao();
     public abstract StudentDao studentDao();
@@ -55,6 +61,7 @@ public abstract class FaceDatabase extends RoomDatabase {
                                 FaceDatabase.class,
                                 DATABASE_NAME
                         ).setJournalMode(JournalMode.TRUNCATE)
+                                .addMigrations(MIGRATION_27_28)
                                 .addCallback(new Callback() {
                                     @Override public void onOpen(SupportSQLiteDatabase db) {
                                         db.execSQL("PRAGMA foreign_keys = ON");

@@ -45,6 +45,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     private int requestVersion, period;
     private long rotateAt;
     private boolean closing;
+    private boolean capabilityVerified;
     private Call request;
     private LinearLayout card;
     private TextView title, count, status, latest;
@@ -158,6 +159,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        capabilityVerified = false;
         if (!closing && !isFinishing()) load();
     }
 
@@ -186,6 +188,16 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         retry.setVisibility(View.GONE);
         if (card.getVisibility() != View.VISIBLE) status.setText("Đang tải mã QR…");
         int version = ++requestVersion;
+        if (!capabilityVerified) {
+            status.setText(R.string.server_qr_capabilities_loading);
+            request = QrApi.capabilities(this, (data, error, attempts) -> {
+                if (version != requestVersion || !allowed()) return;
+                request = null;
+                if (error != null) failed(QrApi.message(error, attempts));
+                else { capabilityVerified = true; load(); }
+            });
+            return;
+        }
         long started = SystemClock.elapsedRealtime();
         QrApi.Callback callback = (data, error, attempts) -> {
             if (version != requestVersion || !allowed()) return;
@@ -200,7 +212,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
                 render(data);
                 if (card.getVisibility() == View.VISIBLE) {
                     long now = SystemClock.elapsedRealtime();
-                    timer.postDelayed(poll, Math.max(100, Math.min(started + 5000, rotateAt) - now));
+                    timer.postDelayed(poll, Math.max(100, rotateAt - now));
                 }
             }
         };
@@ -222,13 +234,12 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     }
 
     void render(JSONObject data) {
-        String id = data.optString("qr_session_id");
-        String code = data.optString("code");
-        if (TextUtils.isEmpty(id) || !subjectId.equals(data.optString("subject_id"))
-                || sessionId != null && !sessionId.equals(id) || !code.startsWith("IRIQR1.")) {
+        if (!QrResponseContract.session(data, subjectId, sessionId)) {
             failed("Mã QR không hợp lệ. Hãy tải lại.");
             return;
         }
+        String id = data.optString("qr_session_id");
+        String code = data.optString("code");
         sessionId = id;
         close.setVisibility(View.VISIBLE);
         try {
@@ -249,10 +260,8 @@ public final class QrAttendanceActivity extends AppCompatActivity {
             if (student != null) names[i].setText(student.optString("checkin_time")
                     + "   " + student.optString("full_name"));
         }
-        int rotate = data.optInt("rotate_seconds", 15);
-        period = rotate > 0 ? rotate : 15;
-        double refresh = data.optDouble("refresh_in", period);
-        if (Double.isNaN(refresh) || Double.isInfinite(refresh) || refresh < 0) refresh = period;
+        period = data.optInt("rotate_seconds");
+        double refresh = data.optDouble("refresh_in");
         rotateAt = SystemClock.elapsedRealtime() + Math.round(refresh * 1000);
         timer.removeCallbacks(tick);
         countDown();

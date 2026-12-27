@@ -4,7 +4,13 @@ package com.iritech.irissample.database;
 public final class StudentSchema {
     private StudentSchema() { }
 
-    public static final int VERSION = 27;
+    public static final int VERSION = 28;
+    public static final String CREATE_R50 = "CREATE TABLE IF NOT EXISTS face_embeddings_r50 ("
+            + "entity_id TEXT NOT NULL, user_type TEXT NOT NULL, full_name TEXT, photo_path TEXT NOT NULL, "
+            + "source_sha256 TEXT NOT NULL, model_key TEXT NOT NULL, model_sha256 TEXT NOT NULL, "
+            + "embedding_blob BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(entity_id,user_type))";
+    public static final String CREATE_R50_INDEX = "CREATE INDEX IF NOT EXISTS "
+            + "index_face_embeddings_r50_user_type ON face_embeddings_r50(user_type)";
     public static final String CREATE_STUDENTS = "CREATE TABLE IF NOT EXISTS students ("
             + "student_id TEXT NOT NULL PRIMARY KEY, full_name TEXT, email TEXT, phone TEXT, "
             + "photo_path TEXT, checkin_password TEXT, embedding BLOB, embedding_512 BLOB, uuid TEXT, "

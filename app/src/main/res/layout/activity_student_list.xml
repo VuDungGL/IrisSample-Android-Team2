@@ -46,6 +46,17 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/serverCourseCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/ui_gutter"
+        android:paddingEnd="@dimen/ui_gutter"
+        android:paddingBottom="8dp"
+        android:textColor="@color/colorTextSecondary"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- Tìm kiếm + nút lọc, nhãn lọc nhanh; ô lọc chi tiết mở trong bảng từ dưới lên -->
     <LinearLayout
         android:layout_width="match_parent"

@@ -35,6 +35,28 @@ public class SyncApiFactory {
     private static final ConnectionPool SHARED_CONNECTION_POOL =
             new ConnectionPool(5, 5, TimeUnit.MINUTES);
 
+    /** Isolated REST photo client; changing it does not change the Outbox/sync transport. */
+    public static SyncApiService createPhotoService(Context context) {
+        com.iritech.irissample.sync.data.AndroidSyncPrefs prefs =
+                new com.iritech.irissample.sync.data.AndroidSyncPrefs(context.getApplicationContext());
+        String configured = prefs.getServerUrl();
+        String base = normalizeAndValidateBaseUrl(configured);
+        long generation = prefs.getSessionGeneration();
+        OkHttpClient client = new OkHttpClient.Builder().connectionPool(SHARED_CONNECTION_POOL)
+                .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS)
+                .authenticator(new TokenAuthenticator(context.getApplicationContext(), base))
+                .addInterceptor(chain -> {
+                    if (!prefs.isServerMode() || prefs.isScopeInvalid() || prefs.isAccountTransitionPending()
+                            || generation != prefs.getSessionGeneration() || !configured.equals(prefs.getServerUrl())
+                            || prefs.getAuthToken().trim().isEmpty()) throw new IOException("Server session changed");
+                    return chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer " + prefs.getAuthToken())
+                            .header("Accept", "application/json").header("Cache-Control", "no-store").build());
+                }).build();
+        return new Retrofit.Builder().baseUrl(base).client(client)
+                .addConverterFactory(GsonConverterFactory.create()).build().create(SyncApiService.class);
+    }
+
     public static String normalizeAndValidateBaseUrl(String rawUrl)
             throws IllegalArgumentException {
         return normalizeAndValidateBaseUrl(rawUrl, com.iritech.irissample.BuildConfig.DEBUG);

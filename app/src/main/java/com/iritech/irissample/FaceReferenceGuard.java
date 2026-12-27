@@ -20,6 +20,15 @@ import java.io.File;
 public final class FaceReferenceGuard {
     private FaceReferenceGuard() { }
 
+    /** Only opens the capture; the worker must still derive/validate the R50 reference. */
+    public static boolean canPrepareR50Reference(Context context, DatabaseHelper db, String studentId) {
+        if (studentId == null || studentId.trim().isEmpty()) return false;
+        try (Cursor row = db.getReadableDatabase().rawQuery(
+                "SELECT photo_path FROM students WHERE student_id=? AND deleted_at IS NULL", new String[]{studentId})) {
+            return row.moveToFirst() && isDecodableImage(row.getString(0));
+        }
+    }
+
     /** Strict guard for student Local Mode attendance: requires valid MBF 512D. */
     public static boolean hasMbf512ReferenceFace(Context context, DatabaseHelper db, String studentId) {
         if (context == null || db == null || studentId == null || studentId.trim().isEmpty()) {

@@ -8,6 +8,10 @@ import retrofit2.http.Header;
 import retrofit2.http.POST;
 
 public interface AuthApi {
+    @retrofit2.http.Multipart
+    @POST("api/v1/auth/face-verify")
+    Call<LoginResponse> verifyFace(@Header("Authorization") String temporaryAuthorization,
+                                  @retrofit2.http.Part okhttp3.MultipartBody.Part image);
 
     @POST("api/v1/auth/login")
     Call<LoginResponse> login(

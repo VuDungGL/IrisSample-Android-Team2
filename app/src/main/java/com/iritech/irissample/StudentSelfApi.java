@@ -27,12 +27,17 @@ interface StudentSelfApi {
         final String old_password, new_password;
         Passwords(String oldPassword, String newPassword) { old_password = oldPassword; new_password = newPassword; }
     }
-    class CoursePage { List<Course> items; boolean has_more; int limit; }
+    class CoursePage { List<Course> items; boolean has_more; int limit, total, offset; }
     class Course {
-        String subject_id, subject_name, time_slot, semester_start_date, semester_end_date, instructor_name;
+        String subject_id, subject_name, time_slot, semester_start_date, semester_end_date, instructor_name, description, subject_status;
+        Integer credits;
     }
-    class HistoryPage { List<History> items; boolean has_more; int limit; }
+    class HistoryPage { List<History> items; boolean has_more; int limit, total, offset; }
     class History { String subject_id, subject_name, checkin_date, checkin_time; }
     class Summary { String student_id; List<CourseSummary> items; }
-    class CourseSummary { String subject_id; Integer total_sessions, present_count, absent_count; }
+    class CourseSummary {
+        String subject_id, subject_name;
+        Integer total_sessions, present_count, absent_count;
+        Double attendance_rate;
+    }
 }

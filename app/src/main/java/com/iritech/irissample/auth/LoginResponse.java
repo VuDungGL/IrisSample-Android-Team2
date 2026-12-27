@@ -4,6 +4,12 @@ package com.iritech.irissample.auth;
 import com.google.gson.annotations.SerializedName;
 
 public class LoginResponse {
+    @SerializedName("requires_face_verification") public boolean requiresFaceVerification;
+    @SerializedName("face_verify_token") public String faceVerifyToken;
+    public Boolean verified, matched;
+    public String status, model, message;
+    @SerializedName("admin_id") public String adminId;
+    public Double score, threshold;
 
     @SerializedName("access_token")
     public String accessToken;

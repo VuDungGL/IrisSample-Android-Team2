@@ -130,6 +130,12 @@ public class StudentListActivity extends AppCompatActivity {
     private AndroidSyncPrefs syncPrefs;
     private ServerFaceRequest onlineRequest;
     private String pendingOnlineStudentId;
+    private boolean pendingOnlineIdentify;
+    private Bundle pendingOnlineIdentity;
+    private String pendingOnlineNonce;
+    private ServerCourseApi serverCourse;
+    private ServerCourseApi serverDetail;
+    private boolean unenrollmentBusy;
     private androidx.appcompat.app.AlertDialog courseMenu;
 
     // Bộ lắng nghe sự kiện dùng chung tối ưu
@@ -267,6 +273,9 @@ public class StudentListActivity extends AppCompatActivity {
             selectedStudentId = savedInstanceState.getString("selectedStudentId");
             studentPage = savedInstanceState.getInt("studentPage", 0);
             pendingOnlineStudentId = savedInstanceState.getString("pendingOnlineStudentId");
+            pendingOnlineIdentify = savedInstanceState.getBoolean("pendingOnlineIdentify");
+            pendingOnlineIdentity = savedInstanceState.getBundle("pendingOnlineIdentity");
+            pendingOnlineNonce = savedInstanceState.getString("pendingOnlineNonce");
             pendingLocalStudentId = savedInstanceState.getString("pendingLocalStudentId");
         }
 
@@ -512,6 +521,7 @@ public class StudentListActivity extends AppCompatActivity {
                 AppNotice.makeText(this, "Vui lòng mở một môn học để điểm danh", Toast.LENGTH_SHORT).show();
                 return;
             }
+            if (online) { startOnlineIdentifyCapture(); return; }
             if (selectedStudentId == null) {
                 AppNotice.makeText(StudentListActivity.this, "Vui lòng chọn sinh viên", Toast.LENGTH_SHORT).show();
                 return;
@@ -591,7 +601,7 @@ public class StudentListActivity extends AppCompatActivity {
 
             // Local Mode student attendance requires a valid MBF 512D reference.
             // Server Mode remains photo/API based and keeps its existing flow.
-            if (!online && !FaceReferenceGuard.hasMbf512ReferenceFace(this, dbHelper, selectedStudentId)) {
+            if (!online && !FaceReferenceGuard.canPrepareR50Reference(this, dbHelper, selectedStudentId)) {
                 FaceReferenceGuard.showMissingReferenceDialog(this);
                 return;
             }
@@ -620,7 +630,7 @@ public class StudentListActivity extends AppCompatActivity {
 
     private void updateCheckinButton() {
         boolean uploading = onlineRequest.isUploading();
-        btnIdentify.setEnabled(pendingOnlineStudentId == null && !uploading);
+        btnIdentify.setEnabled(pendingOnlineStudentId == null && !pendingOnlineIdentify && !uploading);
         btnIdentify.setText(uploading ? "Đang xác thực online..." : identifyLabel);
     }
 
@@ -631,7 +641,7 @@ public class StudentListActivity extends AppCompatActivity {
             onlineRequest.clearFeedback();
             reloadStudents(currentSubjectId);
             CheckinFeedback.success(this);
-            showAttendanceSuccess(state.studentId, state.checkinTime, state.checkinDate);
+            showAttendanceSuccess(state.studentId, state.fullName, state.checkinTime, state.checkinDate, state.already);
         } else if (state.phase == ServerFaceRequest.Phase.ERROR) {
             onlineRequest.clearFeedback();
             CheckinFeedback.failure(this);
@@ -1038,11 +1048,15 @@ public class StudentListActivity extends AppCompatActivity {
     }
 
     private void showAttendanceSuccess(String studentId, String currentTime, String currentDate) {
+        showAttendanceSuccess(studentId, null, currentTime, currentDate, false);
+    }
+
+    private void showAttendanceSuccess(String studentId, String serverName, String currentTime, String currentDate, boolean already) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        String studentName = studentId;
+        String studentName = serverName == null ? studentId : serverName;
         try (Cursor cursor = db.rawQuery("SELECT " + DatabaseHelper.COL_FULL_NAME + " FROM " + DatabaseHelper.TABLE_STUDENTS +
                 " WHERE " + DatabaseHelper.COL_STUDENT_ID + " = ?", new String[]{studentId})) {
-            if (cursor.moveToFirst()) studentName = cursor.getString(0);
+            if (serverName == null && cursor.moveToFirst()) studentName = cursor.getString(0);
         }
 
         NameSpeaker.speak(this, studentName);
@@ -1058,7 +1072,7 @@ public class StudentListActivity extends AppCompatActivity {
         }
 
         dialog.setBestImages(null, null, null);
-        dialog.setMessage("Điểm danh thành công!\n\nSinh viên: " + studentName + "\nThời gian: " + currentTime + "\nNgày: " + currentDate
+        dialog.setMessage((already ? "Đã điểm danh trước đó; giữ nguyên lượt cũ." : "Điểm danh thành công!") + "\n\nSinh viên: " + studentName + "\nThời gian: " + currentTime + "\nNgày: " + currentDate
                 + OfflineNote.of(this));
 
         reloadStudents(currentSubjectId);
@@ -1081,6 +1095,9 @@ public class StudentListActivity extends AppCompatActivity {
         outState.putBundle("batchIdentity", batchIdentity);
         outState.putBoolean("roster_busy", rosterExport != null && rosterExport.busy());
         outState.putString("pendingOnlineStudentId", pendingOnlineStudentId);
+        outState.putBoolean("pendingOnlineIdentify", pendingOnlineIdentify);
+        outState.putBundle("pendingOnlineIdentity", pendingOnlineIdentity);
+        outState.putString("pendingOnlineNonce", pendingOnlineNonce);
         outState.putString("pendingLocalStudentId", pendingLocalStudentId);
     }
 
@@ -1162,6 +1179,22 @@ public class StudentListActivity extends AppCompatActivity {
 
     // ==================== FACE DETECTION FLOW ====================
 
+    private void startOnlineIdentifyCapture() {
+        if (pendingOnlineIdentify || onlineRequest.isUploading()
+                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
+        pendingOnlineIdentify = true;
+        pendingOnlineIdentity = ExistingStudentEnrollmentRepository.identity(this);
+        pendingOnlineNonce = java.util.UUID.randomUUID().toString();
+        updateCheckinButton();
+        startActivityForResult(new Intent(this, FaceCaptureActivity.class)
+                .putExtra(FaceCaptureActivity.EXTRA_MODE, FaceCaptureActivity.MODE_SERVER_IDENTIFY)
+                .putExtra(FaceCaptureActivity.EXTRA_FOLDER, FaceCaptureActivity.FOLDER_STUDENTS)
+                .putExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID, pendingOnlineNonce)
+                .putExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, true)
+                .putExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, true)
+                .putExtra("subject_id", currentSubjectId), REQUEST_ONLINE_FACE_CAPTURE);
+    }
+
     private void startOnlineFaceCapture(String studentId) {
         if (!AccessPolicy.canEditStudent(dbHelper, currentSubjectId, studentId)) return;
         pendingOnlineStudentId = studentId;
@@ -1176,6 +1209,23 @@ public class StudentListActivity extends AppCompatActivity {
     }
 
     private void handleOnlineCapture(int resultCode, @Nullable Intent data) {
+        if (pendingOnlineIdentify) {
+            pendingOnlineIdentify = false;
+            String path = data == null ? null : data.getStringExtra(FaceCaptureActivity.RESULT_PHOTO_PATH);
+            boolean current = pendingOnlineIdentity != null
+                    && new ExistingStudentEnrollmentRepository(this, currentSubjectId, pendingOnlineIdentity).sameIdentity();
+            boolean sameCapture = data != null && java.util.Objects.equals(pendingOnlineNonce,
+                    data.getStringExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID));
+            pendingOnlineIdentity = null; pendingOnlineNonce = null;
+            updateCheckinButton();
+            if (resultCode != RESULT_OK || isDestroyed() || isFinishing() || !current || !sameCapture
+                    || !syncPrefs.isServerMode() || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)
+                    || data.getBooleanExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, true)) {
+                FacePhotoFiles.deleteTemp(path); return;
+            }
+            onlineRequest.identify(currentSubjectId, path == null ? null : new File(path));
+            return;
+        }
         String studentId = pendingOnlineStudentId;
         pendingOnlineStudentId = null;
         updateCheckinButton();
@@ -1388,10 +1438,12 @@ public class StudentListActivity extends AppCompatActivity {
         } else {
             new AlertDialog.Builder(this)
                     .setTitle("Xóa sinh viên khỏi môn học")
-                    .setMessage("Bạn có chắc muốn xóa sinh viên này khỏi môn học hiện tại?\n" +
-                            "Sinh viên vẫn được giữ nguyên ở các môn học khác (nếu có).")
+                    .setMessage(syncPrefs.isServerMode()
+                            ? "Hủy ghi danh sinh viên khỏi môn học? Các lượt điểm danh trước đây vẫn được lưu, nhưng sinh viên không còn nằm trong báo cáo chuyên cần hiện tại của môn."
+                            : "Bạn có chắc muốn xóa sinh viên này khỏi môn học hiện tại?\nSinh viên vẫn được giữ nguyên ở các môn học khác (nếu có).")
                     .setPositiveButton("Xóa", (dialog, which) -> {
                         if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.STUDENT_UNENROLL, subjectId)) return;
+                        if (syncPrefs.isServerMode()) { unenrollOnServer(studentId, subjectId); return; }
                         boolean success = dbHelper.unenrollStudentFromSubject(studentId, subjectId);
                         if (success) {
                             AppNotice.makeText(StudentListActivity.this, "Đã xóa sinh viên khỏi môn học", Toast.LENGTH_SHORT).show();
@@ -1409,6 +1461,32 @@ public class StudentListActivity extends AppCompatActivity {
         }
     }
 
+    private void unenrollOnServer(String studentId, String subjectId) {
+        if (unenrollmentBusy) return;
+        unenrollmentBusy = true;
+        if (serverCourse != null) serverCourse.cancel();
+        serverCourse = new ServerCourseApi(this, subjectId);
+        serverCourse.unenroll(studentId, (ignored, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (error != null) {
+                unenrollmentBusy = false;
+                AppNotice.makeText(this, "Chưa xác nhận được hủy ghi danh. " + TermApi.message(error)
+                        + " Hãy tải lại danh sách trước khi thực hiện lại.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (studentId.equals(selectedStudentId)) selectedStudentId = null;
+            AppNotice.makeText(this, "Đã hủy ghi danh trên máy chủ. Lịch sử cũ được giữ nguyên.", Toast.LENGTH_LONG).show();
+            attendanceWorker.execute(() -> {
+                try { com.iritech.irissample.sync.worker.SyncWorkScheduler.syncNow(getApplicationContext()); }
+                catch (RuntimeException unavailable) { /* Server membership remains authoritative. */ }
+                runOnUiThread(() -> {
+                    unenrollmentBusy = false;
+                    if (!isFinishing() && !isDestroyed()) reloadStudents(currentSubjectId);
+                });
+            });
+        });
+    }
+
     /**
      * Xóa file ảnh khuôn mặt của sinh viên khỏi bộ nhớ.
      * Chỉ gọi khi xóa VĨNH VIỄN sinh viên khỏi hệ thống (isAllStudentsMode == true),
@@ -1418,6 +1496,7 @@ public class StudentListActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        loadServerStudentCount();
         if (currentSubjectId != null) updateQrButton();
         reloadStudents(currentSubjectId);
         com.iritech.irissample.sync.worker.SyncWorkScheduler.startForegroundAutoSync(
@@ -1426,12 +1505,15 @@ public class StudentListActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (serverDetail != null) { serverDetail.cancel(); serverDetail = null; }
         super.onPause();
         com.iritech.irissample.sync.worker.SyncWorkScheduler.stopForegroundAutoSync();
     }
 
     @Override
     protected void onDestroy() {
+        if (serverCourse != null) serverCourse.cancel();
+        if (serverDetail != null) serverDetail.cancel();
         if (courseMenu != null) {
             courseMenu.dismiss();
             courseMenu = null;
@@ -1439,6 +1521,22 @@ public class StudentListActivity extends AppCompatActivity {
         if (adapter != null) adapter.close();
         attendanceWorker.shutdown();
         super.onDestroy();
+    }
+
+    private void loadServerStudentCount() {
+        TextView label = findViewById(R.id.serverCourseCount);
+        if (label == null || syncPrefs == null || !syncPrefs.isServerMode() || currentSubjectId == null
+                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
+        if (serverDetail != null) serverDetail.cancel();
+        label.setVisibility(View.VISIBLE);
+        label.setText(R.string.server_student_count_loading);
+        try {
+            serverDetail = new ServerCourseApi(this, currentSubjectId);
+            serverDetail.subjectCount((count, error) -> {
+                if (isDestroyed() || isFinishing()) return;
+                label.setText(error == null ? "Sĩ số: " + count + " sinh viên" : "Chưa tải được sĩ số.");
+            });
+        } catch (RuntimeException invalid) { label.setText(R.string.server_student_count_failed); }
     }
 
     private void deleteStudentPhotoFile(String studentId) {

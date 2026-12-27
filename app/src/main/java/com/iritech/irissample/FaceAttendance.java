@@ -15,6 +15,9 @@ import com.iritech.irissample.database.face.FaceRepository;
 import com.iritech.irissample.database.face.Mbf512SimilarityCalculator;
 import com.iritech.irissample.face.FaceAlignmentHelper;
 import com.iritech.irissample.face.Mbf512EmbeddingHelper;
+import com.iritech.irissample.face.Face512EmbeddingExtractor;
+import com.iritech.irissample.face.FaceModelConfig;
+import com.iritech.irissample.face.FaceVector;
 
 import java.util.Arrays;
 import java.util.List;
@@ -31,8 +34,7 @@ final class FaceAttendance {
         }
 
         FaceRepository repo = FaceRepository.getInstance(context);
-        float[] reference = repo.getEmbedding512(studentId);
-        if (!Mbf512SimilarityCalculator.isValidEmbedding(reference)) return false;
+        float[] reference;
 
         FaceDetector detector = FaceDetection.getClient(
                 new FaceDetectorOptions.Builder()
@@ -40,15 +42,17 @@ final class FaceAttendance {
                         .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
                         .build());
         Bitmap aligned = null;
-        Mbf512EmbeddingHelper helper = null;
+        Face512EmbeddingExtractor helper = null;
         try {
+            helper = FaceModelConfig.createActiveExtractor(context.getApplicationContext());
+            reference = repo.ensureR50Embedding(studentId, "students", helper);
+            if (reference == null) return false;
             List<Face> faces = Tasks.await(detector.process(InputImage.fromBitmap(croppedFace, 0)));
             if (faces == null || faces.size() != 1) return false;
             List<PointF> landmarks = landmarks(faces.get(0));
             if (landmarks == null) return false;
             aligned = FaceAlignmentHelper.align(croppedFace, landmarks);
-            helper = new Mbf512EmbeddingHelper(context.getApplicationContext());
-            if (!FaceVerification.matchesMbf512(helper, reference, aligned)) return false;
+            if (!FaceVerification.matches512(helper, new FaceVector(FaceModelConfig.MODEL_R50, reference), aligned)) return false;
             return AttendanceRecorder.record(context, studentId, subjectId);
         } catch (Exception e) {
             android.util.Log.e("FaceAttendance", "MBF attendance verification failed", e);

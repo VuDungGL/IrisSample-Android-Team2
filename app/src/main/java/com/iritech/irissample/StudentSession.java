@@ -33,6 +33,7 @@ final class StudentSession {
     private final AuthTokenStore tokens = new SessionTokens();
     private final OkHttpClient refreshClient;
     final OkHttpClient client;
+    volatile boolean qrCapable;
 
     private StudentSession(AndroidSyncPrefs prefs, StudentIdentity identity, String access, String refresh) {
         studentId = identity.studentId;

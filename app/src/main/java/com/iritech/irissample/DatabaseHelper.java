@@ -220,6 +220,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
         db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_FACES);
         db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_FACE_INDEX);
+        db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_R50);
+        db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_R50_INDEX);
         db.execSQL(CREATE_ENROLLMENTS_TABLE);
         db.execSQL(CREATE_CHECKIN_HISTORY_TABLE);
         db.execSQL(CREATE_EMAIL_RECIPIENTS_TABLE);
@@ -278,6 +280,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
         db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_FACES);
         db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_FACE_INDEX);
+        db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_R50);
+        db.execSQL(com.iritech.irissample.database.StudentSchema.CREATE_R50_INDEX);
         applySyncSchema(db);
         migrateAdminPasswordNullable(db);
         for (String table : SYNC_TABLES) {
@@ -479,6 +483,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     db.delete(table, null, null);
                 }
                 db.delete("face_embeddings", null, null);
+                db.delete("face_embeddings_r50", null, null);
                 db.delete(TABLE_SYNC_OUTBOX, null, null);
                 db.delete("sync_deferred", null, null);
                 db.delete("sync_student_versions", null, null);
@@ -845,6 +850,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 int rowsDeleted = db.delete(TABLE_ADMIN, COL_ADMIN_ID + " = ?", new String[]{adminId});
                 if (rowsDeleted != 1) throw new IllegalStateException("Account deletion did not affect one row");
                 db.delete("face_embeddings", "entity_id = ? AND user_type = 'admins'", new String[]{adminId});
+                db.delete("face_embeddings_r50", "entity_id = ? AND user_type = 'admins'", new String[]{adminId});
                 db.setTransactionSuccessful();
                 return rowsDeleted > 0;
             } finally {
@@ -1475,6 +1481,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public boolean hasFaceEmbedding(String id, String type) {
+        if (!"students".equals(type) && !"admins".equals(type)) throw new IllegalArgumentException("Unknown face user type");
+        try (Cursor r50 = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM face_embeddings_r50 WHERE entity_id=? AND user_type=? AND model_key='r50' LIMIT 1",
+                new String[]{id, type})) {
+            if (r50.moveToFirst()) return true; // The capture worker validates image/model identity before matching.
+        }
         String sql;
         if ("students".equals(type)) {
             sql = "SELECT 1 FROM students WHERE student_id = ? AND embedding IS NOT NULL AND deleted_at IS NULL";

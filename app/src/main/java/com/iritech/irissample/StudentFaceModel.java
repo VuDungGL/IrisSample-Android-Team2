@@ -9,6 +9,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import com.iritech.irissample.database.face.Mbf512SimilarityCalculator;
 import com.iritech.irissample.network.ApiError;
+import com.iritech.irissample.network.FaceApiError;
 import java.io.IOException;
 import java.util.Arrays;
 import okhttp3.Call;
@@ -28,6 +29,7 @@ public final class StudentFaceModel extends ViewModel {
     static final int CAPTURE = 204;
     enum State {
         LOADING("Đang kiểm tra…"), MISSING("Chưa đăng ký"), PENDING("Chờ giảng viên duyệt"),
+        NEEDS_UPDATE("Cần cập nhật khuôn mặt R50"),
         REGISTERED("Đã đăng ký"), CAMERA("Đang chụp ảnh…"), SENDING("Đang gửi yêu cầu…"),
         ERROR("Chạm để kiểm tra lại");
         final String label;
@@ -47,39 +49,38 @@ public final class StudentFaceModel extends ViewModel {
     void refresh(Context context) {
         StudentSession current = StudentSession.current(context);
         if (current == null || current != owner || active != null || state.getValue() == State.CAMERA) return;
-        enqueue(context.getApplicationContext(), null, null);
+        enqueue(context.getApplicationContext(), null);
     }
 
     Intent capture(Context context) {
         State status = state.getValue();
         if (owner == null || owner != StudentSession.current(context) || active != null
-                || (status != State.MISSING && status != State.PENDING)) return null;
+                || (status != State.MISSING && status != State.PENDING && status != State.NEEDS_UPDATE)) return null;
         beforeCapture = status;
         state.setValue(State.CAMERA);
         return new Intent(context, FaceCaptureActivity.class)
                 .putExtra(FaceCaptureActivity.EXTRA_MODE, FaceCaptureActivity.MODE_FACE_REQUEST)
                 .putExtra(FaceCaptureActivity.EXTRA_QR_IDENTITY, owner.qrIdentity)
                 .putExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, true)
-                .putExtra(FaceCaptureActivity.EXTRA_ENABLE_MBF, true);
+                .putExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, true);
     }
 
     void captured(Context context, int result, Intent data) {
         byte[] jpeg = data == null ? null : data.getByteArrayExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
-        float[] vector = data == null ? null : data.getFloatArrayExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
         try {
             if (state.getValue() != State.CAMERA || owner != StudentSession.current(context)) return;
             if (result != Activity.RESULT_OK || data == null) {
                 state.setValue(beforeCapture);
             } else if (data.getBooleanExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, true)
                     || !data.getBooleanExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, false)
-                    || jpeg == null || jpeg.length == 0 || !Mbf512SimilarityCalculator.isValidEmbedding(vector)) {
+                    || !PhotoUpload.validLiveJpeg(jpeg)) {
                 error = message("INVALID_FACE");
                 state.setValue(beforeCapture);
             } else {
-                enqueue(context.getApplicationContext(), jpeg.clone(), vector.clone());
+                enqueue(context.getApplicationContext(), jpeg.clone());
             }
         } finally {
-            wipe(jpeg, vector);
+            wipe(jpeg);
             if (data != null) {
                 data.removeExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
                 data.removeExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
@@ -87,25 +88,20 @@ public final class StudentFaceModel extends ViewModel {
         }
     }
 
-    private static void wipe(byte[] photo, float[] vector) {
+    private static void wipe(byte[] photo) {
         if (photo != null) Arrays.fill(photo, (byte) 0);
-        if (vector != null) Arrays.fill(vector, 0f);
     }
 
-    private void enqueue(Context app, byte[] photo, float[] vector) {
+    static RequestBody faceRequestBody(byte[] photo) {
+        if (!"image/jpeg".equals(PhotoUpload.mediaType(photo))) throw new IllegalArgumentException("JPEG required");
+        return new MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("photo", "face.jpg", PhotoUpload.image(photo)).build();
+    }
+
+    private void enqueue(Context app, byte[] photo) {
         boolean post = photo != null;
-        Request.Builder request = new Request.Builder()
-                .url(owner.server + "api/v1/student/me/" + (post ? "face-request" : "face"))
-                .header("Cache-Control", "no-store").header("Accept", "application/json");
-        if (post) {
-            request.post(new MultipartBody.Builder().setType(MultipartBody.FORM)
-                    .addFormDataPart("photo", "face.jpg", RequestBody.create(MediaType.parse("image/jpeg"), photo))
-                    .addFormDataPart("face_embedding_512", Arrays.toString(vector))
-                    .addFormDataPart("face_embedding_512_model", "mbf").build());
-            Arrays.fill(vector, 0f);
-        }
         active = owner.client.newBuilder().retryOnConnectionFailure(false).followRedirects(false)
-                .build().newCall(request.build());
+                .build().newCall(faceRequest(owner.server, photo));
         state.setValue(post ? State.SENDING : State.LOADING);
         active.enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException ignored) { finish(call, 0, ""); }
@@ -115,7 +111,7 @@ public final class StudentFaceModel extends ViewModel {
                 } catch (IOException ignored) { onFailure(call, ignored); }
             }
             private void finish(Call call, int status, String body) {
-                wipe(photo, vector);
+                wipe(photo);
                 new Handler(Looper.getMainLooper()).post(() -> {
                     if (active != call || call.isCanceled()) return;
                     active = null;
@@ -127,6 +123,14 @@ public final class StudentFaceModel extends ViewModel {
         });
     }
 
+    static Request faceRequest(String server, byte[] photo) {
+        Request.Builder request = new Request.Builder()
+                .url(server + "api/v1/student/me/" + (photo == null ? "face" : "face-request"))
+                .header("Cache-Control", "no-store").header("Accept", "application/json");
+        if (photo != null) request.post(faceRequestBody(photo));
+        return request.build();
+    }
+
     void apply(boolean post, int status, String body) {
         if (status == (post ? 202 : 200)) {
             try {
@@ -135,16 +139,20 @@ public final class StudentFaceModel extends ViewModel {
                     state.setValue(State.PENDING);
                     return;
                 }
-                if (!post && json.opt("registered") instanceof Boolean && json.opt("pending") instanceof Boolean) {
-                    state.setValue(json.getBoolean("registered") ? State.REGISTERED
-                            : json.getBoolean("pending") ? State.PENDING : State.MISSING);
+                if (!post && json.opt("registered") instanceof Boolean && json.opt("pending") instanceof Boolean
+                        && json.opt("needs_update") instanceof Boolean) {
+                    state.setValue(json.getBoolean("pending") ? State.PENDING
+                            : json.getBoolean("needs_update") ? State.NEEDS_UPDATE
+                            : json.getBoolean("registered") ? State.REGISTERED : State.MISSING);
                     return;
                 }
             } catch (JSONException ignored) { /* Never display the raw response. */ }
         }
         String code = status == 429 ? "LIMIT" : status == 413 ? "PHOTO_TOO_LARGE"
                 : status == 0 ? "NETWORK" : status == 403 ? "FORBIDDEN" : ApiError.parse(body).code;
-        error = message(code);
+        FaceApiError face = FaceApiError.parse(status, body);
+        String specific = face.message();
+        error = specific == null ? message(code) : specific;
         state.setValue("FACE_ALREADY_REGISTERED".equals(code) ? State.REGISTERED : State.ERROR);
     }
 

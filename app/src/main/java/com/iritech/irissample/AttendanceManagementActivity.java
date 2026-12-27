@@ -120,6 +120,8 @@ public class AttendanceManagementActivity extends AppCompatActivity {
     private Bundle reportIdentity;
     private AndroidSyncPrefs syncPrefs;
     private boolean observingOnlineRecords;
+    private ServerCourseApi serverSummary;
+    private int serverSummaryGeneration;
     private String currentSubjectId;
     private String currentSubjectName = "";
     private String subjectTimeSlotStr = "";
@@ -222,6 +224,8 @@ public class AttendanceManagementActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        serverSummaryGeneration++;
+        if (serverSummary != null) { serverSummary.cancel(); serverSummary = null; }
         if (observingOnlineRecords) {
             SyncWorkScheduler.stopForegroundAutoSync();
             observingOnlineRecords = false;
@@ -1183,6 +1187,7 @@ public class AttendanceManagementActivity extends AppCompatActivity {
     }
 
     private void calculateAndShowChart() {
+        if (syncPrefs.isServerMode()) { loadServerSummary(); return; }
         SQLiteDatabase db = dbHelper.getReadableDatabase();
 
         List<String> enrolledStudentIds = new ArrayList<>();
@@ -1410,6 +1415,75 @@ public class AttendanceManagementActivity extends AppCompatActivity {
 
         pieChartAttendance.animateY(800);
         pieChartAttendance.invalidate();
+    }
+
+    private void loadServerSummary() {
+        if (!ensureReportAccess()) return;
+        if (serverSummary != null) serverSummary.cancel();
+        int version = ++serverSummaryGeneration;
+        pieChartAttendance.setVisibility(View.GONE);
+        txtNoChartDataMessage.setVisibility(View.VISIBLE);
+        txtNoChartDataMessage.setText(R.string.server_summary_loading);
+        for (TextView value : new TextView[]{txtStatRow1, txtStatRow2, txtStatRow3, txtStatRow4}) value.setText("—");
+        ((TextView) findViewById(R.id.txtStatLabel2)).setText(R.string.server_summary_present_label);
+        ((TextView) findViewById(R.id.txtStatLabel3)).setText(R.string.server_summary_rate_label);
+        ((TextView) findViewById(R.id.txtStatLabel4)).setText(R.string.server_summary_absent_label);
+        TextView details = findViewById(R.id.textReportAdjustments);
+        details.setVisibility(View.GONE);
+        details.setOnClickListener(null);
+        try {
+            serverSummary = new ServerCourseApi(this, currentSubjectId);
+            serverSummary.summary(filterStartDate, filterEndDate, (summary, error) -> {
+                if (version != serverSummaryGeneration || isFinishing() || isDestroyed() || !ensureReportAccess()) return;
+                if (error != null) { txtNoChartDataMessage.setText(TermApi.message(error)); return; }
+                long present = 0, absent = 0;
+                boolean known = true;
+                List<String> rows = new ArrayList<>();
+                for (ServerCourseSummary.Row row : summary.items) {
+                    if (row.present_count == null || row.absent_count == null) known = false;
+                    else { present += row.present_count; absent += row.absent_count; }
+                    rows.add(getString(R.string.server_summary_row,
+                            row.full_name == null ? row.student_id : row.full_name + " (" + row.student_id + ")",
+                            row.present_count == null ? "—" : row.present_count.toString(),
+                            row.absent_count == null ? "—" : row.absent_count.toString(), row.rateText()));
+                }
+                txtStatRow1.setText(getString(R.string.server_summary_student_count, summary.items.size()));
+                txtStatRow2.setText(known ? String.valueOf(present) : "—");
+                txtStatRow4.setText(known ? String.valueOf(absent) : "—");
+                long denominator = (long) present + absent;
+                String rate = known && denominator > 0 ? String.format(Locale.getDefault(), "%.1f%%", present * 100.0 / denominator) : "—";
+                txtStatRow3.setText(rate);
+                details.setVisibility(View.VISIBLE);
+                details.setText(getString(R.string.server_summary_details,
+                        summary.total_sessions == null ? "—" : summary.total_sessions.toString()));
+                details.setOnClickListener(v -> {
+                    if (ensureReportAccess()) new AlertDialog.Builder(this).setTitle(R.string.server_summary_title)
+                            .setItems(rows.toArray(new String[0]), null).setPositiveButton(R.string.server_summary_close, null).show();
+                });
+                if (!known || denominator == 0) {
+                    txtNoChartDataMessage.setText(R.string.server_summary_empty); return;
+                }
+                List<PieEntry> entries = new ArrayList<>();
+                entries.add(new PieEntry((float) present, getString(R.string.server_summary_present)));
+                entries.add(new PieEntry((float) absent, getString(R.string.server_summary_absent)));
+                PieDataSet data = new PieDataSet(entries, "");
+                data.setColors(ContextCompat.getColor(this, R.color.colorSuccess), ContextCompat.getColor(this, R.color.colorError));
+                data.setValueTextColor(ContextCompat.getColor(this, R.color.chart_value_text));
+                data.setValueTextSize(13f);
+                pieChartAttendance.setData(new PieData(data));
+                pieChartAttendance.setCenterText(getString(R.string.server_summary_center, rate));
+                pieChartAttendance.setHoleColor(ContextCompat.getColor(this, R.color.colorCard));
+                pieChartAttendance.setCenterTextColor(ContextCompat.getColor(this, R.color.colorTextPrimary));
+                pieChartAttendance.getLegend().setTextColor(ContextCompat.getColor(this, R.color.colorTextSecondary));
+                pieChartAttendance.getDescription().setEnabled(false);
+                pieChartAttendance.setDrawEntryLabels(false);
+                pieChartAttendance.setVisibility(View.VISIBLE);
+                txtNoChartDataMessage.setVisibility(View.GONE);
+                pieChartAttendance.invalidate();
+            });
+        } catch (RuntimeException invalid) {
+            txtNoChartDataMessage.setText(R.string.server_summary_failed);
+        }
     }
 
     private int countStatus(String status) {

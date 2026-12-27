@@ -48,6 +48,10 @@ public class LoginActivity extends AppCompatActivity {
     private DatabaseHelper dbHelper;
     private volatile int serverLoginAttempt;
     private AuthRepository pendingServerRepository;
+    private AuthRepository.LoginCallback pendingServerFaceCallback;
+    private int pendingServerFaceAttempt;
+    private String pendingServerFaceServer;
+    private static final int REQUEST_SERVER_FACE_VERIFY = 205;
 
     // ── Request codes ────────────────────────────────────────────────────────
     private static final int REQUEST_CODE_IDENTIFY_LOGIN   = 3001;
@@ -405,6 +409,30 @@ protected void onCreate(Bundle savedInstanceState) {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SERVER_FACE_VERIFY) {
+            byte[] photo = data == null ? null : data.getByteArrayExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
+            try {
+                if (!isCurrentServerAttempt(pendingServerFaceAttempt) || pendingServerRepository == null
+                        || pendingServerFaceCallback == null) return;
+                if (data != null && !java.util.Objects.equals(pendingServerRepository.getCaptureIdentity(),
+                        data.getStringExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID))) return;
+                if (!java.util.Objects.equals(pendingServerFaceServer, new AndroidSyncPrefs(this).getServerUrl())) {
+                    serverLoginError(pendingServerFaceAttempt, "Cấu hình máy chủ đã thay đổi. Hãy đăng nhập lại."); return;
+                }
+                if (resultCode != RESULT_OK || data == null
+                        || data.getBooleanExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, true)
+                        || !data.getBooleanExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, false)) {
+                    serverLoginError(pendingServerFaceAttempt, "Đã dừng xác thực khuôn mặt. Hãy đăng nhập lại.");
+                    return;
+                }
+                pendingServerRepository.verifyFace(data.getStringExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID),
+                        photo, pendingServerFaceCallback);
+            } finally {
+                if (photo != null) java.util.Arrays.fill(photo, (byte) 0);
+                if (data != null) data.removeExtra(FaceCaptureActivity.RESULT_FACE_JPEG);
+            }
+            return;
+        }
 
         // ── Xác thực khuôn mặt sau đăng nhập email/password ─────────────────
         if (requestCode == REQUEST_CODE_FACE_VERIFY) {
@@ -842,8 +870,29 @@ protected void onCreate(Bundle savedInstanceState) {
             return;
         }
         repository.login(email, password, new AuthRepository.LoginCallback() {
+            @Override public void onFaceRequired(LoginResponse response) {
+                if (!isCurrentServerAttempt(attempt) || pendingServerRepository != repository
+                        || !serverUrl.equals(new AndroidSyncPrefs(LoginActivity.this).getServerUrl())) {
+                    repository.discard(); return;
+                }
+                pendingServerFaceAttempt = attempt;
+                pendingServerFaceServer = serverUrl;
+                pendingServerFaceCallback = this;
+                editTextPassword.setText("");
+                buttonLogin.setText(R.string.server_face_verifying);
+                startActivityForResult(new Intent(LoginActivity.this, FaceCaptureActivity.class)
+                        .putExtra(FaceCaptureActivity.EXTRA_MODE, FaceCaptureActivity.MODE_SERVER_ADMIN_VERIFY)
+                        .putExtra(FaceCaptureActivity.EXTRA_FOLDER, FaceCaptureActivity.FOLDER_ADMINS)
+                        .putExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID, repository.getCaptureIdentity())
+                        .putExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, true)
+                        .putExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, true), REQUEST_SERVER_FACE_VERIFY);
+            }
             @Override public void onSuccess(LoginResponse response) {
                 if (!isCurrentServerAttempt(attempt)) { repository.discard(); return; }
+                pendingServerFaceCallback = null;
+                if (response != null && response.requiresFaceVerification) {
+                    serverLoginError(attempt, "Chưa hoàn thành xác thực khuôn mặt."); return;
+                }
                 if (response != null && response.student != null && response.admin == null
                         && response.student.isValid()) {
                     completeStudentLogin(attempt, serverUrl, repository, response.student);
@@ -998,6 +1047,7 @@ protected void onCreate(Bundle savedInstanceState) {
         if (!isCurrentServerAttempt(attempt)) return;
         if (pendingServerRepository != null) pendingServerRepository.discard();
         pendingServerRepository = null;
+        pendingServerFaceCallback = null;
         buttonLogin.setEnabled(true);
         buttonLogin.setText("Đăng nhập");
         editTextPassword.setText("");

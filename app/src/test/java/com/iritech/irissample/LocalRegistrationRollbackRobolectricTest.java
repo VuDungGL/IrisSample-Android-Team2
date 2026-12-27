@@ -28,7 +28,7 @@ public class LocalRegistrationRollbackRobolectricTest {
     private DatabaseHelper helper;
     private final ExecutorService databaseWorker = Executors.newSingleThreadExecutor();
     private File oldPhoto;
-    private float[] legacy, mbf;
+    private float[] legacy, mbf, r50;
     @Before public void setup() throws Exception {
         context = RuntimeEnvironment.getApplication();
         FaceDatabase.closeInstance(); DatabaseHelper.resetInstance(); context.deleteDatabase("attendance.db");
@@ -44,6 +44,9 @@ public class LocalRegistrationRollbackRobolectricTest {
         legacy = new float[192]; legacy[0] = 1; mbf = new float[512]; mbf[7] = 1;
         databaseWorker.submit(() -> FaceRepository.getInstance(context).saveStudent(
                 new StudentEntity("S1", "Original", "", "", oldPhoto.getPath(), "", legacy, mbf), null, false, true)).get(20, TimeUnit.SECONDS);
+        r50 = new float[512]; r50[8] = 1;
+        databaseWorker.submit(() -> FaceRepository.getInstance(context).saveFaceEmbeddingR50("S1", "students",
+                new com.iritech.irissample.face.FaceVector("r50", r50))).get(20, TimeUnit.SECONDS);
     }
     @After public void cleanup() throws Exception {
         databaseWorker.shutdown(); assertTrue(databaseWorker.awaitTermination(20, TimeUnit.SECONDS));
@@ -72,7 +75,7 @@ public class LocalRegistrationRollbackRobolectricTest {
             Bitmap bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
             try { staged = FacePhotoFiles.stage(context, "students", bitmap); } finally { bitmap.recycle(); }
             field(activity, "selectedPhotoPath", staged); field(activity, "newPhoto", true);
-            field(activity, "pendingFaceEmbedding", legacy.clone()); field(activity, "pendingMbf512Embedding", mbf.clone());
+            field(activity, "pendingFaceEmbedding", legacy.clone()); field(activity, "pendingR50Embedding", r50.clone());
             ((EditText) activity.findViewById(R.id.edtStudentName)).setText("Fail Update");
             activity.findViewById(R.id.btnSaveStudent).performClick(); drain(activity);
             StudentEntity afterFailure = stored();
@@ -80,6 +83,8 @@ public class LocalRegistrationRollbackRobolectricTest {
             assertNotNull(afterFailure.embedding); assertEquals(192, afterFailure.embedding.length);
             assertNotNull(afterFailure.embedding512); assertEquals(512, afterFailure.embedding512.length);
             assertArrayEquals(legacy, afterFailure.embedding, 0); assertArrayEquals(mbf, afterFailure.embedding512, 0);
+            assertArrayEquals(r50, databaseWorker.submit(() -> FaceRepository.getInstance(context)
+                    .getEmbeddingR50("S1", "students")).get(20, TimeUnit.SECONDS), 0);
             assertTrue(oldPhoto.isFile()); assertTrue(new File(staged).isFile()); assertFalse(activity.isFinishing());
             assertTrue(activity.findViewById(R.id.btnSaveStudent).isEnabled());
             File[] avatars = oldPhoto.getParentFile().listFiles((dir, name) -> name.startsWith("avatar_"));
@@ -91,6 +96,8 @@ public class LocalRegistrationRollbackRobolectricTest {
             assertEquals("Retry Saved", afterRetry.fullName); assertTrue(new File(committed).isFile());
             assertFalse(oldPhoto.exists()); assertFalse(new File(staged).exists());
             assertArrayEquals(legacy, afterRetry.embedding, 0); assertArrayEquals(mbf, afterRetry.embedding512, 0);
+            assertArrayEquals(r50, databaseWorker.submit(() -> FaceRepository.getInstance(context)
+                    .getEmbeddingR50("S1", "students")).get(20, TimeUnit.SECONDS), 0);
             assertEquals(android.app.Activity.RESULT_OK, Shadows.shadowOf(activity).getResultCode());
         } finally {
             FacePhotoFiles.deleteTemp(staged); if (committed != null) new File(committed).delete();

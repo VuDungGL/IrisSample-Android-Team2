@@ -23,6 +23,10 @@ public class AuthRepository {
     private final AuthApi authApi;
     private final AuthTokenStore tokens = new AuthTokenStore.Memory();
     private LoginResponse pendingIdentity;
+    private AdminFaceChallenge faceChallenge;
+    private String captureIdentity;
+    private long generation;
+    private Call<?> activeCall;
 
     public AuthRepository(Context context) {
 
@@ -40,6 +44,7 @@ public class AuthRepository {
         serverUrl = SyncApiFactory.normalizeAndValidateBaseUrl(serverUrl);
 
         OkHttpClient client = new OkHttpClient.Builder()
+                .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)
@@ -68,10 +73,12 @@ public class AuthRepository {
             String password,
             LoginCallback callback
     ) {
-
+        discard();
+        final long attempt = generation;
         LoginRequest request = new LoginRequest(email, password);
-
-        authApi.login(request).enqueue(new Callback<LoginResponse>() {
+        Call<LoginResponse> loginCall = authApi.login(request);
+        activeCall = loginCall;
+        loginCall.enqueue(new Callback<LoginResponse>() {
 
             @Override
             public void onResponse(
@@ -79,7 +86,20 @@ public class AuthRepository {
                     Response<LoginResponse> response
             ) {
 
+                if (attempt != generation || activeCall != call) return;
+                activeCall = null;
                 LoginResponse body = response.body();
+                if (response.isSuccessful() && body != null && body.requiresFaceVerification) {
+                    try {
+                        faceChallenge = new AdminFaceChallenge(body, android.os.SystemClock.elapsedRealtime());
+                        captureIdentity = java.util.UUID.randomUUID().toString();
+                        callback.onFaceRequired(body);
+                    } catch (IllegalArgumentException invalid) {
+                        discard();
+                        callback.onError("Phản hồi xác thực khuôn mặt không hợp lệ.");
+                    }
+                    return;
+                }
 
                 if (response.isSuccessful()
                         && body != null
@@ -103,6 +123,8 @@ public class AuthRepository {
                     Call<LoginResponse> call,
                     Throwable t
             ) {
+                if (attempt != generation || activeCall != call) return;
+                discard();
                 callback.onError(loginFailure(t));
             }
         });
@@ -111,10 +133,62 @@ public class AuthRepository {
     public interface LoginCallback {
         void onSuccess(LoginResponse response);
         void onError(String message);
+        default void onFaceRequired(LoginResponse challenge) {
+            onError("Máy chủ yêu cầu xác thực khuôn mặt trước khi đăng nhập.");
+        }
+    }
+
+    public String getCaptureIdentity() { return captureIdentity; }
+
+    public void verifyFace(String capture, byte[] photo, LoginCallback callback) {
+        if (activeCall != null || faceChallenge == null || captureIdentity == null || !captureIdentity.equals(capture)
+                || faceChallenge.expired(android.os.SystemClock.elapsedRealtime())
+                || !com.iritech.irissample.PhotoUpload.validLiveJpeg(photo)) {
+            discard(); callback.onError("Phiên xác thực khuôn mặt không còn hợp lệ. Hãy đăng nhập lại."); return;
+        }
+        AdminFaceChallenge challenge = faceChallenge;
+        captureIdentity = null; // This exact live capture can be consumed once.
+        long attempt = generation;
+        byte[] owned = photo.clone();
+        okhttp3.MultipartBody.Part image = okhttp3.MultipartBody.Part.createFormData(
+                "image", "capture.jpg", com.iritech.irissample.PhotoUpload.image(owned));
+        Call<LoginResponse> verify = authApi.verifyFace(challenge.authorization(), image);
+        activeCall = verify;
+        verify.enqueue(new Callback<LoginResponse>() {
+            @Override public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
+                java.util.Arrays.fill(owned, (byte) 0);
+                if (generation != attempt || activeCall != call) return;
+                activeCall = null;
+                LoginResponse result = response.body();
+                if (response.code() == 200 && challenge.accepts(result, android.os.SystemClock.elapsedRealtime())) {
+                    faceChallenge = null;
+                    pendingIdentity = result;
+                    tokens.setAuthToken(result.accessToken);
+                    tokens.setRefreshToken(result.refreshToken);
+                    callback.onSuccess(result);
+                } else {
+                    com.iritech.irissample.network.ApiError.Parsed error = com.iritech.irissample.network.ApiError.parse(response);
+                    String reason = "";
+                    if (error.details != null && error.details.has("reason")) {
+                        try { reason = error.details.get("reason").getAsString(); } catch (RuntimeException ignored) { }
+                    }
+                    String key = "FACE_QUALITY_FAILED".equals(error.code) ? error.code + ":" + reason : error.code;
+                    String message = com.iritech.irissample.network.FaceApiError.message(key, -1);
+                    discard();
+                    callback.onError(message == null ? "Chưa xác thực được khuôn mặt. Hãy đăng nhập lại." : message);
+                }
+            }
+            @Override public void onFailure(Call<LoginResponse> call, Throwable failure) {
+                java.util.Arrays.fill(owned, (byte) 0);
+                if (generation != attempt || activeCall != call) return;
+                discard(); callback.onError(loginFailure(failure));
+            }
+        });
     }
 
 
     public void getCurrentUser(MeCallback callback) {
+        final long attempt = generation;
 
         String token = tokens.getAuthToken();
 
@@ -131,6 +205,7 @@ public class AuthRepository {
                             Call<MeResponse> call,
                             Response<MeResponse> response
                     ) {
+                        if (attempt != generation) return;
                         if (response.isSuccessful()
                                 && response.body() != null
                                 && matchesLogin(response.body())) {
@@ -148,6 +223,7 @@ public class AuthRepository {
                             Call<MeResponse> call,
                             Throwable t
                     ) {
+                        if (attempt != generation) return;
                         callback.onError(
                                 "Không thể kết nối máy chủ. Vui lòng thử lại."
                         );
@@ -157,7 +233,12 @@ public class AuthRepository {
 
     public String getAccessToken() { return tokens.getAuthToken(); }
     public String getRefreshToken() { return tokens.getRefreshToken(); }
-    public void discard() { pendingIdentity = null; tokens.clearAuthSession(); }
+    public void discard() {
+        generation++;
+        if (activeCall != null) activeCall.cancel();
+        activeCall = null; faceChallenge = null; captureIdentity = null;
+        pendingIdentity = null; tokens.clearAuthSession();
+    }
 
     private static boolean validIdentity(LoginResponse body) {
         if (body.student != null) return body.admin == null && body.student.isValid();

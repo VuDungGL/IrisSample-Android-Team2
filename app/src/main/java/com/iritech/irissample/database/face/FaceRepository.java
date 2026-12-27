@@ -13,6 +13,12 @@ import com.iritech.irissample.FaceMatchHelper;
 import com.iritech.irissample.FacePhotoFiles;
 import com.iritech.irissample.database.StudentEntity;
 import com.iritech.irissample.database.StudentRepository;
+import com.iritech.irissample.face.Face512EmbeddingExtractor;
+import com.iritech.irissample.face.FaceModelConfig;
+import com.iritech.irissample.face.FaceModelIdentity;
+import com.iritech.irissample.face.FaceVector;
+import com.iritech.irissample.face.R50EmbeddingHelper;
+import com.iritech.irissample.face.R50FaceIndexer;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -114,16 +120,16 @@ public final class FaceRepository {
 
     @WorkerThread public DuplicateCheckResult saveStudent(StudentEntity student, String subjectId,
                                                           boolean edit, boolean newPhoto) {
-        return saveStudentInternal(student, subjectId, edit, newPhoto, false);
+        return saveStudentInternal(student, subjectId, edit, newPhoto, false, false);
     }
 
     @WorkerThread public DuplicateCheckResult saveStudentWithPassword(StudentEntity student, String subjectId,
                                                                       boolean edit, boolean newPhoto) {
-        return saveStudentInternal(student, subjectId, edit, newPhoto, true);
+        return saveStudentInternal(student, subjectId, edit, newPhoto, true, false);
     }
 
     private DuplicateCheckResult saveStudentInternal(StudentEntity student, String subjectId,
-                                                     boolean edit, boolean newPhoto, boolean rawPassword) {
+                                                     boolean edit, boolean newPhoto, boolean rawPassword, boolean deferPhotoCleanup) {
         synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
             registrationLock.lock();
             try {
@@ -164,7 +170,7 @@ public final class FaceRepository {
                     return DuplicateCheckResult.noDuplicate();
                 });
                 if (!result.isDuplicate()) {
-                    deleteUnreferencedPhoto(originalPhoto[0]);
+                    if (!deferPhotoCleanup) deleteUnreferencedPhoto(originalPhoto[0]);
                     if (student.embedding == null && student.embedding512 == null && student.photoPath != null) legacySynced = false;
                 }
                 return result;
@@ -230,6 +236,20 @@ public final class FaceRepository {
     /** Admin profile and its new embedding commit in the same physical database. */
     @WorkerThread public DuplicateCheckResult updateAdmin(String email, String newEmail, String password,
             String name, String dob, String phone, String gender, String path, String description, float[] embedding) {
+        return updateAdminInternal(email, newEmail, password, name, dob, phone, gender, path, description, embedding, false);
+    }
+
+    @WorkerThread public DuplicateCheckResult updateAdminR50(String email, String newEmail, String password,
+            String name, String dob, String phone, String gender, String path, String description, FaceVector embedding) {
+        if (embedding != null && !FaceModelConfig.MODEL_R50.equals(embedding.model))
+            throw new IllegalArgumentException("R50 identity required");
+        return updateAdminInternal(email, newEmail, password, name, dob, phone, gender, path, description,
+                embedding == null ? null : embedding.copy(), true);
+    }
+
+    private DuplicateCheckResult updateAdminInternal(String email, String newEmail, String password,
+            String name, String dob, String phone, String gender, String path, String description,
+            float[] embedding, boolean r50) {
         synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
             registrationLock.lock();
             try {
@@ -255,14 +275,17 @@ public final class FaceRepository {
                         if (duplicateStudent.moveToFirst()) throw new IllegalArgumentException("Email đã được sử dụng");
                     }
                     if (embedding != null) {
-                        float[] previous = getEmbedding(id, "admins");
+                        float[] previous = r50 ? getEmbeddingR50(id, "admins") : getEmbedding(id, "admins");
+                        if (r50 && previous == null && getEmbedding(id, "admins") != null)
+                            throw new IllegalArgumentException("Ảnh tham chiếu cũ chưa tạo được R50. Cần đăng ký lại theo quy trình khôi phục hồ sơ.");
                         if (previous != null && previous.length == embedding.length
-                                && !(embedding.length == Mbf512SimilarityCalculator.VECTOR_DIMENSION
+                                && !(r50 ? FaceModelConfig.matches(previous, embedding) : embedding.length == Mbf512SimilarityCalculator.VECTOR_DIMENSION
                                     ? Mbf512SimilarityCalculator.isMatch(previous, embedding)
                                     : FaceSimilarityCalculator.isMatch(previous, embedding))) {
                             throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                         }
-                        DuplicateCheckResult duplicate = checkDuplicateFace(embedding, "admins", id);
+                        DuplicateCheckResult duplicate = r50 ? checkDuplicateFaceR50(embedding, "admins", id)
+                                : checkDuplicateFace(embedding, "admins", id);
                         if (duplicate.isDuplicate()) return duplicate;
                     }
                     // Capture the authorized actor before an email rename changes its lookup.
@@ -281,7 +304,8 @@ public final class FaceRepository {
                     if (db.update("admin", SQLiteDatabase.CONFLICT_ABORT, values, "admin_id = ?", new Object[]{id}) != 1) {
                         throw new IllegalStateException("Không thể cập nhật tài khoản");
                     }
-                    if (embedding != null) storeEmbedding(id, "admins", name, path, FaceEmbeddingConverter.fromFloatArray(embedding));
+                    if (embedding != null && r50) storeR50(id, "admins", new FaceVector(FaceModelConfig.MODEL_R50, embedding));
+                    else if (embedding != null) storeEmbedding(id, "admins", name, path, FaceEmbeddingConverter.fromFloatArray(embedding));
                     else {
                         FaceEmbeddingEntity stored = database.faceEmbeddingDao().getByEntityId(id, "admins");
                         if (stored != null) {
@@ -329,9 +353,14 @@ public final class FaceRepository {
                     boolean changed;
                     if ("students".equals(type)) {
                         StudentEntity owner = database.studentDao().getById(id);
-                        changed = owner != null && owner.embedding != null
-                                && database.studentDao().updateEmbedding(id, null) == 1;
+                        changed = owner != null && (owner.embedding != null || owner.embedding512 != null);
+                        if (owner != null) {
+                            database.studentDao().updateEmbedding(id, null);
+                            database.studentDao().updateEmbedding512WithSource(id, null, null);
+                        }
                     } else changed = database.faceEmbeddingDao().deleteByEntityId(id, type) == 1;
+                    changed |= database.getOpenHelper().getWritableDatabase().delete("face_embeddings_r50",
+                            "entity_id=? AND user_type=?", new Object[]{id, type}) > 0;
                     if (changed) auditFace(id, type, true);
                 });
             } finally { registrationLock.unlock(); }
@@ -436,8 +465,9 @@ public final class FaceRepository {
         try {
             List<Mbf512Candidate> candidates = new ArrayList<>();
             for (StudentEntity s : database.studentDao().getStudentsWith512Embedding()) {
-                if (s != null && Mbf512SimilarityCalculator.isValidEmbedding(s.embedding512)) {
-                    candidates.add(new Mbf512Candidate(s.studentId, s.fullName, s.embedding512));
+                float[] vector = s == null ? null : getEmbedding512(s.studentId);
+                if (Mbf512SimilarityCalculator.isValidEmbedding(vector)) {
+                    candidates.add(new Mbf512Candidate(s.studentId, s.fullName, vector));
                 }
             }
             return candidates;
@@ -466,7 +496,196 @@ public final class FaceRepository {
 
     @WorkerThread public float[] getEmbedding512(String id) {
         StudentEntity student = students.getById(id);
+        if (student != null && student.embedding512SourceSha != null
+                && !student.embedding512SourceSha.equals(photoSha(student.photoPath))) return null;
         return student == null || student.deletedAt != null ? null : student.embedding512;
+    }
+
+    private String[] r50Owner(String id, String type) {
+        validateType(type);
+        String table = "students".equals(type) ? "students WHERE student_id=? AND deleted_at IS NULL"
+                : "admin WHERE admin_id=?";
+        try (Cursor row = database.getOpenHelper().getReadableDatabase().query(
+                "SELECT full_name,photo_path FROM " + table, new Object[]{id})) {
+            return row.moveToFirst() ? new String[]{row.getString(0), row.getString(1)} : null;
+        }
+    }
+
+    private static String photoSha(String path) {
+        if (path == null) return null;
+        File file = new File(path);
+        if (!file.isFile() || file.length() <= 0 || file.length() > 5L * 1024 * 1024) return null;
+        try { return R50EmbeddingHelper.sha256(file); }
+        catch (java.io.IOException failure) { return null; }
+    }
+
+    /** Photo/hash validation makes stale rows inert after any local, restore or sync photo change. */
+    @WorkerThread public float[] getEmbeddingR50(String id, String type) {
+        registrationLock.lock();
+        try {
+            String[] owner = r50Owner(id, type);
+            String source = owner == null ? null : photoSha(owner[1]);
+            if (source == null) return null;
+            try (Cursor row = database.getOpenHelper().getReadableDatabase().query(
+                    "SELECT embedding_blob,model_key,model_sha256,source_sha256 FROM face_embeddings_r50 "
+                            + "WHERE entity_id=? AND user_type=?", new Object[]{id, type})) {
+                if (!row.moveToFirst() || !FaceModelConfig.MODEL_R50.equals(row.getString(1))
+                        || !FaceModelIdentity.R50_SHA256.equals(row.getString(2)) || !source.equals(row.getString(3))) return null;
+                try { return FaceVector.fromBytes(FaceModelConfig.MODEL_R50, row.getBlob(0)).copy(); }
+                catch (IllegalArgumentException invalid) { return null; }
+            }
+        } finally { registrationLock.unlock(); }
+    }
+
+    private void storeR50(String id, String type, FaceVector vector) {
+        if (vector == null || !FaceModelConfig.MODEL_R50.equals(vector.model))
+            throw new IllegalArgumentException("R50 identity required");
+        String[] owner = r50Owner(id, type);
+        String sha = owner == null ? null : photoSha(owner[1]);
+        if (sha == null) throw new IllegalArgumentException("Ảnh nguồn R50 không hợp lệ");
+        ContentValues values = new ContentValues();
+        values.put("entity_id", id); values.put("user_type", type); values.put("full_name", owner[0]);
+        values.put("photo_path", owner[1]); values.put("source_sha256", sha);
+        values.put("model_key", vector.model); values.put("model_sha256", FaceModelIdentity.R50_SHA256);
+        values.put("embedding_blob", vector.normalized().toBytes()); values.put("updated_at", System.currentTimeMillis());
+        if (database.getOpenHelper().getWritableDatabase().insert("face_embeddings_r50", SQLiteDatabase.CONFLICT_REPLACE, values) < 0)
+            throw new IllegalStateException("Không thể lưu R50");
+    }
+
+    @WorkerThread public void saveFaceEmbeddingR50(String id, String type, FaceVector vector) {
+        if (vector == null || !FaceModelConfig.MODEL_R50.equals(vector.model))
+            throw new IllegalArgumentException("R50 identity required");
+        synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
+            registrationLock.lock();
+            try { database.runInTransaction(() -> {
+                com.iritech.irissample.AccessPolicy.requireFaceWrite(context,
+                        database.getOpenHelper().getWritableDatabase(), id, type);
+                DuplicateCheckResult duplicate = checkDuplicateFaceR50(vector.copy(), type, id);
+                if (duplicate.isDuplicate()) throw new IllegalArgumentException(duplicate.getMessage());
+                storeR50(id, type, vector);
+                auditFace(id, type, false);
+            }); } finally { registrationLock.unlock(); }
+        }
+    }
+
+    /** Atomic student/password/enrollment/R50 commit, with old-photo cleanup only after commit. */
+    @WorkerThread public DuplicateCheckResult saveStudentWithR50(StudentEntity student, String subject,
+            boolean edit, boolean newPhoto, FaceVector vector) {
+        if (vector != null && !FaceModelConfig.MODEL_R50.equals(vector.model))
+            throw new IllegalArgumentException("R50 identity required");
+        if (newPhoto && vector == null) throw new IllegalArgumentException("Thiếu vector R50");
+        synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
+            registrationLock.lock();
+            try {
+                StudentEntity old = students.getById(student.studentId);
+                String oldPhoto = old == null ? null : old.photoPath;
+                String oldMbfSha = old == null ? null : photoSha(old.photoPath);
+                DuplicateCheckResult result = database.runInTransaction(() -> {
+                    com.iritech.irissample.AccessPolicy.requireStudentWrite(context,
+                            database.getOpenHelper().getWritableDatabase(), student.studentId, subject, false);
+                    if (vector != null) {
+                        float[] previous = getEmbeddingR50(student.studentId, "students");
+                        if (previous != null && !FaceModelConfig.matches(previous, vector.copy()))
+                            throw new IllegalArgumentException("Khuôn mặt không khớp với sinh viên hiện tại");
+                        if (previous == null && old != null && old.embedding512 != null)
+                            throw new IllegalArgumentException("Ảnh tham chiếu cũ chưa tạo được R50. Cần đăng ký lại khuôn mặt.");
+                        DuplicateCheckResult duplicate = checkDuplicateFaceR50(vector.copy(), "students", student.studentId);
+                        if (duplicate.isDuplicate()) return duplicate;
+                    }
+                    DuplicateCheckResult legacy = saveStudentInternal(student, subject, edit, newPhoto, true, true);
+                    if (legacy.isDuplicate()) return legacy;
+                    // Retain the old MBF bytes with their old source identity. They cannot match the new photo.
+                    if (newPhoto && old != null && old.embedding512 != null)
+                        database.studentDao().updateEmbedding512WithSource(student.studentId,
+                                Mbf512EmbeddingConverter.fromMbf512(old.embedding512),
+                                old.embedding512SourceSha != null ? old.embedding512SourceSha : oldMbfSha);
+                    if (vector != null) { storeR50(student.studentId, "students", vector); auditFace(student.studentId, "students", false); }
+                    return DuplicateCheckResult.noDuplicate();
+                });
+                if (!result.isDuplicate()) deleteUnreferencedPhoto(oldPhoto);
+                return result;
+            } finally { registrationLock.unlock(); }
+        }
+    }
+
+    @WorkerThread public List<R50Candidate> getR50Candidates(String type) {
+        if (type != null) validateType(type);
+        registrationLock.lock();
+        try {
+            List<R50Candidate> result = new ArrayList<>();
+            try (Cursor rows = database.getOpenHelper().getReadableDatabase().query(
+                    "SELECT entity_id,user_type FROM face_embeddings_r50" + (type == null ? "" : " WHERE user_type=?"),
+                    type == null ? new Object[0] : new Object[]{type})) {
+                while (rows.moveToNext()) {
+                    String id = rows.getString(0), ownerType = rows.getString(1);
+                    float[] value = getEmbeddingR50(id, ownerType);
+                    String[] owner = r50Owner(id, ownerType);
+                    if (value != null && owner != null)
+                        result.add(new R50Candidate(id, ownerType, owner[0], new FaceVector(FaceModelConfig.MODEL_R50, value)));
+                }
+            }
+            return result;
+        } finally { registrationLock.unlock(); }
+    }
+
+    @WorkerThread public DuplicateCheckResult checkDuplicateFaceR50(float[] embedding, String type, String excludeId) {
+        validateType(type);
+        FaceVector query = new FaceVector(FaceModelConfig.MODEL_R50, embedding);
+        registrationLock.lock();
+        try {
+            R50Candidate best = null; double score = -1;
+            for (R50Candidate candidate : getR50Candidates(null)) {
+                if (candidate.userType.equals(type) && candidate.entityId.equals(excludeId)) continue;
+                double similarity = query.cosine(candidate.vector);
+                if (similarity >= FaceModelConfig.MATCH_THRESHOLD && similarity > score) { best = candidate; score = similarity; }
+            }
+            if (best == null) return DuplicateCheckResult.noDuplicate();
+            if (!best.userType.equals(type)) return "admins".equals(best.userType)
+                    ? DuplicateCheckResult.lecturerDuplicate(best.entityId, best.fullName, score)
+                    : DuplicateCheckResult.studentDuplicate(best.entityId, best.fullName, score);
+            return DuplicateCheckResult.duplicate(best.entityId, best.fullName, score);
+        } finally { registrationLock.unlock(); }
+    }
+
+    /** Derive one owner's reference on a worker; never convert, relabel or pad an old vector. */
+    @WorkerThread public float[] ensureR50Embedding(String id, String type, Face512EmbeddingExtractor extractor) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+            throw new IllegalStateException("R50 re-indexing requires a worker");
+        float[] existing = getEmbeddingR50(id, type);
+        if (existing != null) return existing;
+        String[] owner = r50Owner(id, type);
+        String sha = owner == null ? null : photoSha(owner[1]);
+        if (sha == null) return null;
+        try {
+            float[] vector = R50FaceIndexer.extract(context, new File(owner[1]), extractor);
+            synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
+                registrationLock.lock();
+                try { return database.runInTransaction(() -> {
+                    String[] current = r50Owner(id, type);
+                    if (current == null || !sha.equals(photoSha(current[1]))) return null;
+                    storeR50(id, type, new FaceVector(FaceModelConfig.MODEL_R50, vector));
+                    return vector;
+                }); } finally { registrationLock.unlock(); }
+            }
+        } catch (Exception failure) {
+            Log.w(TAG, "Reference image cannot be indexed with R50");
+            return null;
+        }
+    }
+
+    /** Registration callers invoke this on their worker before checking R50 duplicates. */
+    @WorkerThread public void syncR50LegacyDataIfRequired(Face512EmbeddingExtractor extractor) {
+        if (extractor == null || !FaceModelConfig.MODEL_R50.equals(extractor.getModelKey()))
+            throw new IllegalArgumentException("R50 extractor required");
+        List<String[]> owners = new ArrayList<>();
+        try (Cursor rows = database.getOpenHelper().getReadableDatabase().query(
+                "SELECT student_id,'students' FROM students WHERE deleted_at IS NULL UNION ALL SELECT admin_id,'admins' FROM admin")) {
+            while (rows.moveToNext()) owners.add(new String[]{rows.getString(0), rows.getString(1)});
+        }
+        for (String[] owner : owners) {
+            if (Thread.currentThread().isInterrupted()) return;
+            ensureR50Embedding(owner[0], owner[1], extractor);
+        }
     }
 
     @WorkerThread public boolean saveFaceEmbedding512(String id, float[] embedding512) {

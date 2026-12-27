@@ -74,6 +74,8 @@ public class ServerFaceRequestRobolectricTest {
         prefs.setServerMode(true);
         prefs.setServerUrl("http://127.0.0.1:1/");
         prefs.setAuthToken("unit-test-token");
+        // Mirror an authenticated caller without requiring a database for transport-only tests.
+        AccessPolicy.signIn(ADMIN);
         ConnectivityManager manager = app.getSystemService(ConnectivityManager.class);
         NetworkCapabilities capabilities = ShadowNetworkCapabilities.newInstance();
         shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
@@ -163,6 +165,28 @@ public class ServerFaceRequestRobolectricTest {
         assertFalse(request.state().getValue().message.contains("internal socket"));
     }
 
+    @Test public void signingOutWhileUploadIsPendingRejectsItsCallback() throws Exception {
+        File photo = newPhoto();
+        request.checkIn(STUDENT, SUBJECT, photo);
+        AccessPolicy.signOut();
+        repository.checkin.onSuccess(GSON.fromJson("{\"matched\":true}", CheckinFaceResponse.class));
+        idle();
+        assertEquals(ServerFaceRequest.Phase.ERROR, request.state().getValue().phase);
+        assertTrue(request.state().getValue().message.contains("đăng nhập lại"));
+        assertFalse(photo.exists());
+    }
+
+    @Test public void signingInAgainAsSameActorRejectsPreviousUploadCallback() throws Exception {
+        File photo = newPhoto();
+        request.checkIn(STUDENT, SUBJECT, photo);
+        AccessPolicy.signIn(ADMIN);
+        repository.checkin.onSuccess(GSON.fromJson("{\"matched\":true}", CheckinFaceResponse.class));
+        idle();
+        assertEquals(ServerFaceRequest.Phase.ERROR, request.state().getValue().phase);
+        assertTrue(request.state().getValue().message.contains("đăng nhập lại"));
+        assertFalse(photo.exists());
+    }
+
     @Test public void attendanceUploadsWithoutLocalReferenceAndNeverInsertsAnOnlineResult() throws Exception {
         DatabaseHelper db = signedInDatabase();
         ContentValues enrollment = new ContentValues();
@@ -179,34 +203,36 @@ public class ServerFaceRequestRobolectricTest {
             StudentListActivity screen = controller.get();
             assertFalse(screen.isFinishing());
             assertFalse(FaceReferenceGuard.hasReferenceFace(screen, db, STUDENT));
-            screen.adapter.getView(0, null, screen.listViewStudents).findViewById(R.id.layoutRoot).performClick();
+            Field selected = StudentListActivity.class.getDeclaredField("selectedStudentId");
+            selected.setAccessible(true);
+            assertNull(selected.get(screen));
             Button identify = screen.findViewById(R.id.btnIdentify);
             identify.performClick();
             idle();
-            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
-            assertNotNull(dialog);
-            assertEquals("Nhập mật khẩu", shadowOf(dialog).getTitle().toString());
-            ViewGroup frame = dialog.findViewById(android.R.id.custom);
-            ViewGroup passwordForm = (ViewGroup) frame.getChildAt(0);
-            ((EditText) passwordForm.getChildAt(0)).setText("1234");
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-            Field worker = CheckinAuthentication.class.getDeclaredField("WORKER");
-            worker.setAccessible(true);
-            ((ExecutorService) worker.get(null)).submit(() -> {}).get(30, TimeUnit.SECONDS);
-            idle();
-
             org.robolectric.shadows.ShadowActivity.IntentForResult camera =
                     shadowOf(screen).getNextStartedActivityForResult();
             assertNotNull(camera);
             assertTrue(camera.intent.getBooleanExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, false));
+            assertTrue(camera.intent.getBooleanExtra(FaceCaptureActivity.EXTRA_REQUIRE_LIVENESS, false));
+            assertEquals(FaceCaptureActivity.MODE_SERVER_IDENTIFY,
+                    camera.intent.getStringExtra(FaceCaptureActivity.EXTRA_MODE));
+            assertFalse(camera.intent.hasExtra(FaceCaptureActivity.EXTRA_STUDENT_ID));
+            String nonce = camera.intent.getStringExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID);
+            assertNotNull(nonce);
             File photo = newPhoto();
+            try (FileOutputStream out = new FileOutputStream(photo)) { out.write(R50ContractFixtures.jpeg()); }
             screen.onActivityResult(camera.requestCode, android.app.Activity.RESULT_OK,
-                    new Intent().putExtra(FaceCaptureActivity.EXTRA_STUDENT_ID, STUDENT)
+                    new Intent().putExtra(FaceCaptureActivity.EXTRA_CAPTURE_ID, nonce)
+                            .putExtra(FaceCaptureActivity.RESULT_LIVENESS_FAILED, false)
                             .putExtra(FaceCaptureActivity.RESULT_PHOTO_PATH, photo.getAbsolutePath()));
             assertFalse(identify.isEnabled());
             assertEquals(1, repository.calls);
+            assertEquals(SUBJECT, repository.subject);
+            assertNull(repository.checkin); // The primary UI must never submit the legacy selected-student request.
             assertEquals(photo, repository.photo);
-            repository.checkin.onSuccess(GSON.fromJson("{\"matched\":true}", CheckinFaceResponse.class));
+            repository.identify.onSuccess(GSON.fromJson(R50ContractFixtures.identify("created")
+                    .replace("QA-S1", STUDENT).replace("QA-C1", SUBJECT),
+                    com.iritech.irissample.sync.model.FaceIdentifyResponse.class));
             idle();
             assertTrue(identify.isEnabled());
             assertEquals(0, countRows(db, DatabaseHelper.TABLE_CHECKIN_HISTORY));
@@ -555,9 +581,19 @@ public class ServerFaceRequestRobolectricTest {
         File photo;
         String uuid, time, date, password, subject;
         ApiCallback<CheckinFaceResponse> checkin;
+        ApiCallback<com.iritech.irissample.sync.model.FaceIdentifyResponse> identify;
         ApiCallback<JsonObject> registration;
 
         FakeRepository(Application app) { super(app); }
+
+        @Override public retrofit2.Call<com.iritech.irissample.sync.model.FaceIdentifyResponse> identifyFaceOnline(
+                String subject, File photo, ApiCallback<com.iritech.irissample.sync.model.FaceIdentifyResponse> callback) {
+            calls++;
+            this.subject = subject;
+            this.photo = photo;
+            identify = callback;
+            return null;
+        }
 
         @Override public void checkinFaceOnline(String id, String subject, String time, String date,
                                                 String uuid, File photo, ApiCallback<CheckinFaceResponse> callback) {

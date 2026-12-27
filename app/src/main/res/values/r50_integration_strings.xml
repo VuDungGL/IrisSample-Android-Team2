@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_summary_loading">Đang tải chuyên cần từ máy chủ…</string>
+    <string name="server_summary_present_label">Có mặt (lượt)</string>
+    <string name="server_summary_rate_label">Tỷ lệ có mặt</string>
+    <string name="server_summary_absent_label">Vắng (lượt)</string>
+    <string name="server_summary_student_count">%1$d SV</string>
+    <string name="server_summary_row">%1$s\nCó mặt: %2$s · Vắng: %3$s · %4$s</string>
+    <string name="server_summary_details">Số buổi đã kết thúc: %1$s\nChạm để xem chuyên cần từng sinh viên.</string>
+    <string name="server_summary_title">Chuyên cần trên máy chủ</string>
+    <string name="server_summary_close">Đóng</string>
+    <string name="server_summary_empty">Chưa có kết quả chuyên cần trong khoảng ngày này.</string>
+    <string name="server_summary_failed">Không tải được chuyên cần. Hãy kiểm tra máy chủ và khoảng ngày.</string>
+    <string name="server_summary_present">Có mặt</string>
+    <string name="server_summary_absent">Vắng</string>
+    <string name="server_summary_center">%1$s\nCó mặt</string>
+    <string name="server_face_verifying">Đang xác thực khuôn mặt…</string>
+    <string name="server_qr_capabilities_loading">Đang kiểm tra hỗ trợ QR của máy chủ…</string>
+    <string name="server_student_count_loading">Đang tải sĩ số…</string>
+    <string name="server_student_count_failed">Chưa tải được sĩ số.</string>
+    <string name="attendance_stat_on_time">Đúng giờ</string>
+    <string name="attendance_stat_late">Đi muộn</string>
+    <string name="attendance_stat_absent">Vắng mặt</string>
+    <string name="student_course_rate_unknown">Chưa có tỷ lệ</string>
+    <string name="student_course_rate">%1$.1f%% có mặt</string>
+    <string name="student_course_presence_unknown">Chưa có số liệu</string>
+    <string name="student_course_presence_rate">%1$s · %2$s</string>
+</resources>

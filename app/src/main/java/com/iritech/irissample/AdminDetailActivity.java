@@ -53,7 +53,9 @@ import com.iritech.irissample.database.face.FaceRepository;
 import com.iritech.irissample.database.face.FaceSimilarityCalculator;
 import com.iritech.irissample.database.face.Mbf512SimilarityCalculator;
 import com.iritech.irissample.face.FaceAlignmentHelper;
-import com.iritech.irissample.face.Mbf512EmbeddingHelper;
+import com.iritech.irissample.face.Face512EmbeddingExtractor;
+import com.iritech.irissample.face.FaceModelConfig;
+import com.iritech.irissample.face.FaceVector;
 import android.graphics.PointF;
 
 public class AdminDetailActivity extends AppCompatActivity {
@@ -68,7 +70,7 @@ public class AdminDetailActivity extends AppCompatActivity {
     private DatabaseHelper  dbHelper;
     private FaceDetector    faceDetector;
     private FaceMatchHelper faceMatchHelper;
-    private Mbf512EmbeddingHelper  mbfHelper;
+    private Face512EmbeddingExtractor embeddingHelper512;
 
     private String currentSuperAdminEmail;
     private String targetAdminEmail;
@@ -186,7 +188,7 @@ public class AdminDetailActivity extends AppCompatActivity {
         faceWorker.execute(() -> {
             if (faceDetector != null) faceDetector.close();
             if (faceMatchHelper != null) faceMatchHelper.close();
-            if (mbfHelper != null) { try { mbfHelper.close(); } catch (Exception ignored) { } }
+            if (embeddingHelper512 != null) { try { embeddingHelper512.close(); } catch (Exception ignored) { } }
             if (!changing) FacePhotoFiles.deleteTemp(photoPath);
         });
         faceWorker.shutdown();
@@ -398,11 +400,11 @@ public class AdminDetailActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_FACE_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
                 String capturedPath = data.getStringExtra(FaceCaptureActivity.RESULT_PHOTO_PATH);
-                float[] capturedMbf = data.getFloatArrayExtra(FaceCaptureActivity.RESULT_MBF_EMBEDDING);
-                if (capturedPath != null && Mbf512SimilarityCalculator.isValidEmbedding(capturedMbf)) {
+                float[] capturedR50 = data.getFloatArrayExtra(FaceCaptureActivity.RESULT_R50_EMBEDDING);
+                if (capturedPath != null && FaceModelConfig.MODEL_R50.equals(data.getStringExtra(FaceCaptureActivity.RESULT_EMBEDDING_MODEL)) && FaceVector.isValid(FaceModelConfig.MODEL_R50, capturedR50)) {
                     FacePhotoFiles.deleteTemp(photoPath);
                     photoPath = capturedPath;
-                    pendingFaceEmbedding = capturedMbf; // Admin luu MBF 512D
+                    pendingFaceEmbedding = capturedR50; // Admin lưu R50 512D
                     imageViewAvatar.setImageURI(Uri.fromFile(new File(photoPath)));
                 } else {
                     AppNotice.makeText(this, "Không nhận được ảnh hợp lệ.", Toast.LENGTH_SHORT).show();
@@ -433,25 +435,26 @@ public class AdminDetailActivity extends AppCompatActivity {
                 crop = Bitmap.createBitmap(raw, bounds.left, bounds.top, bounds.width(), bounds.height());
                 float[] vector;
                 String staged;
-                synchronized (DatabaseWriteLock.class) {
+                {
                     if (!hasScreenAccess()) throw new SecurityException();
                     FaceRepository repo = FaceRepository.getInstance(this);
-                    repo.syncLegacyDataIfRequired(this, faceMatchHelper);
-                    // MBF 512D: can 5 landmark -> align 112x112 -> embedding
+
+                    // R50 512D: can 5 landmark -> align 112x112 -> embedding
                     List<PointF> points = FaceAlignmentHelper.extractLandmarks(faces.get(0));
                     if (points == null) throw new IllegalArgumentException("Không phát hiện đủ 5 điểm đặc trưng trên khuôn mặt");
-                    if (mbfHelper == null) mbfHelper = new Mbf512EmbeddingHelper(getApplicationContext());
+                    if (embeddingHelper512 == null) embeddingHelper512 = FaceModelConfig.createActiveExtractor(getApplicationContext());
+                    repo.syncR50LegacyDataIfRequired(embeddingHelper512);
                     Bitmap aligned = FaceAlignmentHelper.align(raw, points);
-                    try { vector = mbfHelper.getFaceEmbedding(aligned); }
+                    try { vector = embeddingHelper512.getFaceEmbedding(aligned); }
                     finally { aligned.recycle(); }
-                    if (!Mbf512SimilarityCalculator.isValidEmbedding(vector)) throw new IllegalStateException("Embedding MBF không hợp lệ");
-                    float[] previous = repo.getEmbedding(adminId, "admins");
-                    if (previous != null && !(Mbf512SimilarityCalculator.isValidEmbedding(previous)
-                            ? Mbf512SimilarityCalculator.isMatch(previous, vector)
+                    if (!FaceVector.isValid(FaceModelConfig.MODEL_R50, vector)) throw new IllegalStateException("Embedding R50 không hợp lệ");
+                    float[] previous = repo.ensureR50Embedding(adminId, "admins", embeddingHelper512);
+                    if (previous != null && !(FaceVector.isValid(FaceModelConfig.MODEL_R50, previous)
+                            ? FaceModelConfig.matches(previous, vector)
                             : FaceSimilarityCalculator.isMatch(previous, faceMatchHelper.getFaceEmbedding(crop)))) {
                         throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                     }
-                    DuplicateCheckResult duplicate = repo.checkDuplicateFace(vector, "admins", adminId);
+                    DuplicateCheckResult duplicate = repo.checkDuplicateFaceR50(vector, "admins", adminId);
                     if (duplicate.isDuplicate()) throw new IllegalArgumentException("Khuôn mặt đã tồn tại: " + duplicate.getMatchedEntityId());
                     if (!hasScreenAccess()) throw new SecurityException();
                     staged = FacePhotoFiles.stage(this, "admins", crop);
@@ -660,13 +663,13 @@ public class AdminDetailActivity extends AppCompatActivity {
                         || !"ADMIN".equals(dbHelper.getAdminRole(targetAdminEmail)))
                     throw new SecurityException("Không có quyền sửa giảng viên");
                 FaceRepository repo = FaceRepository.getInstance(this);
-                repo.syncLegacyDataIfRequired(this, faceMatchHelper);
+
                 if (vector != null) preparedPhoto = FacePhotoFiles.prepareCommit(this, "admins", stagedPhoto);
                 finalPhoto = preparedPhoto == null ? stagedPhoto : preparedPhoto;
                 if (!hasScreenAccess()) throw new SecurityException();
-                DuplicateCheckResult duplicate = repo.updateAdmin(targetAdminEmail, newEmail,
+                DuplicateCheckResult duplicate = repo.updateAdminR50(targetAdminEmail, newEmail,
                         TextUtils.isEmpty(password) ? null : password,
-                        fullName, dob, phone, gender, finalPhoto, description, vector);
+                        fullName, dob, phone, gender, finalPhoto, description, vector == null ? null : new FaceVector(FaceModelConfig.MODEL_R50, vector));
                 if (duplicate.isDuplicate()) throw new IllegalArgumentException(duplicate.getMessage());
                 }
             } catch (Exception e) {

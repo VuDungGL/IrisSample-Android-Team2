@@ -1,6 +1,14 @@
+## FINAL authoritative state — 2026-12-28 22:09:16 +07:00
+Android F12-BUG-01: ANDROID_FIX_COMPLETE on ed007fd3c153bd180a8d73decf2bafd75aa1b776 (original Flash f594961, previous bugfix ad86278). Preserve ShiftClock class day, calendar/archive/per-shift UUID and Android Flash12 BOTH Local/Server. T1376/376 PASS; one full final-source suite1332/1332 PASS176suites/0fail/error/skip. Debug/QA builds and lints PASS;0errors,725/733warnings with0 added/removed versus ed007fd baseline. Audit12 frozen +34 protected hashes/7 methods/R50/stashes/index/HEAD/markers PASS. No source work or validation process remains. No commit/push/staging/stash deletion performed; F12 stash4bcb99a697a6a49953e936eaaa2aff77852e1243 and CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 retained. Full report: FLASH12_BUGFIX_FINAL_REPORT.md; evidence artifacts/flash12/bugfix-ed007fd. GO for Android handoff/review; whole issue BLOCKED_PENDING_BACKEND_DATE_NORMALIZATION (live3/3 acceptance NOT_TESTED); Student UPDATE BLOCKED_PENDING_VALID_IMAGE_AND_HTTP_EVIDENCE. Do not repeat completed analysis/tests/builds while source is unchanged. All earlier pending/old-base/Server-red-blue/old-audit-guard instructions below are historical and superseded.
+## Current resume on ed007fd — 2026-12-28 21:43:14 +07:00
+Original Flash baseline f594961; previous bugfix base ad86278; current bugfix base ed007fd3c153bd180a8d73decf2bafd75aa1b776. Verified bugfix stash4bcb99a697a6a49953e936eaaa2aff77852e1243 is retained; CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 is untouched. Selective restoration, not blanket apply: documents restored first, source adaptation pending current baseline lint (session2219). Preserve ed007fd ShiftClock/class-day/receipt/per-shift UUID/calendar/archive/report behavior and Android Flash12 in BOTH Local and Server; old red/blue compatibility instructions below are superseded. Do not restore old unrelated audit subject guard. All historical test results below are for old source and are NOT current validation. Old session5900 stopped because source changed. New evidence directory artifacts/flash12/bugfix-ed007fd. No staging/commit/Git mutation, migration or backend/device operation.
+
+## Latest Android date bugfix — 2026-12-28 21:31:52 +07:00
+User now authorizes scoped Android implementation, superseding investigation-only instructions in the historical text below. Read FLASH12_BUGFIX_CHECKPOINT.md, FLASH12_BUGFIX_TEST_RESULTS.md and FLASH12_BUGFIX_RESUME_PROMPT.md first. Android date changes implemented; final targeted84/84 PASS. Full final-source suite/build/lint active (session5900); existing entry audit subject guard is causing global/account test failures and is preserved. Full counts/build/lint pending. Backend history normalization/3-of-3 acceptance and Student UPDATE valid-image/HTTP evidence remain blocked. Flash/R50/backend/schema/auth unchanged, HEAD ad86278/index empty. This block supplements, and does not erase, earlier history.
+
 # Flash 12 test results
 
-Last updated: 2026-12-28 14:48:14 +07:00
+Last updated: 2026-12-28 21:08:48 +07:00
 
 ## Current evidence summary — 2026-12-28 14:45 +07:00
 | Invocation | Scope | Result | Counts / duration |
@@ -14,6 +22,10 @@ Last updated: 2026-12-28 14:48:14 +07:00
 V1 predates the final two legacy isFinishing guards/one test; C8 validates affected code after that edit. Counts are separate runs and MUST NOT be summed/relabelled as a new full suite. Earlier baseline missing-dialog failure did not reproduce in V1 (unchanged feature14/14 PASS); root cause unverified, no outside-Flash repair claimed. Final Debug lint0errors/722warnings has no issue-signature changes from baseline; QA0errors/730warnings has no QA baseline comparison. No synthetic/JVM/mock result certifies physical anti-spoofing.
 
 Record each invocation separately with command, timestamp, suite, counts, duration, logs and verified/unverified causes. Never equate synthetic/mock results with physical anti-spoofing or official server acceptance.
+
+## Post-integration bug investigation — start
+- Investigation only; no new build/test/device/API/database execution yet. User reports unfiltered3 records, ISO-date filter2, display-date filter1, twice reproduced with PostgreSQL comparison; those runtime observations are user-reported pending raw evidence.
+- V1/C8 results do not prove mixed-date filter correctness or acceptance of solid-color student face images. Date bug and Student UPDATE issue must be evaluated separately. Existing entry worktree edits are preserved; no production fixes authorized.
 
 ## Baseline f594961 — 2026-12-28
 - Build, unit tests, targeted regression, lint: NOT_RUN (preflight in progress).
@@ -49,6 +61,7 @@ Record each invocation separately with command, timestamp, suite, counts, durati
 ## Post-integration C1 — core only, before Activity edits
 - Command: `gradlew.bat --offline --console=plain :app:testDebugUnitTest --tests 'com.iritech.irissample.flash.*'` (same JDK/SDK, outside sandbox).
 - Result: PASS, exit0, 7s; 26 PASS / 0 FAIL / 0 SKIPPED / 0 errors. Suites: palette6, frame5, evaluator8, session7. Gradle 28 tasks, 6 executed.
+
 - Log artifacts/flash12/core-tests.log; generated XML app/build/test-results/testDebugUnitTest.
 - Verified: palette/conflicts/generation, RGB/ROI/NV21/rotation, synthetic projection/reference thresholds, frame/order/geometry/numeric validation, timeout/cancel/retry/one-shot results.
 - Not verified: Activity/camera/device reflection or real server. Synthetic data is not anti-spoofing acceptance.
@@ -118,3 +131,13 @@ Instrumentation/emulator deployments NOT_RUN: no approval to install over mayA/m
 - Current C8 APKs: app/build/outputs/apk/debug/app-debug.apk342066534bytes (14:43:00+07), app/build/outputs/apk/qa/app-qa.apk342209354bytes (14:43:03+07). V1 APK size entries are historical; Gradle replaced those files with final C8 builds. Separate logs/XML/lint archives remain available.
 - Model final14:44 size174383860 and SHA2564c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43 verified. Final13 Java source/test hashes saved artifacts/flash12/final-source-sha256.json; reconcile before reusing these results after another session/edit.
 - Conclusion: Local/shared/prepared-client implementation passes relevant component tests/build/lint and recorded full regression. Official Server12 and physical anti-spoofing acceptance remain BLOCKED/NOT_RUN. Full suite not unnecessarily repeated after isolated final guard; no fake aggregated run.
+
+## Investigation checkpoint — 2026-12-28 21:00:50 +07:00 / AFTER BINV-02, BEFORE BINV-03
+BINV-02 static inspection complete, no tests/builds/GET/SQL executed. Reported 3/2/1 counts remain user-provided, not reproduced. Baseline-comparison.json shows examined date/database/sync/API blobs equal f594961..HEAD. This is causal source evidence, not a new PASS or acceptance. BEFORE BINV-03: inspect existing source/logs only.
+
+
+## Investigation checkpoint — 2026-12-28 21:03:24 +07:00 / AFTER BINV-03, BEFORE BINV-04
+BINV-03 completed by static inspection only. No new tests or API calls run, no generated vectors/images, no device operation. Solid-color portraits are invalid positive face fixtures; rejection cannot be classified as sync regression without actual failure evidence. Existing reference tests are source evidence only, not executed results. New audit guard is outside prior V1/C8 Flash evidence.
+
+## Investigation checkpoint — 2026-12-28 21:08:48 +07:00 / AFTER BINV-04, COMPLETE
+Investigation finished without new build/tests/runtime calls. Source evidence:20 examined baseline/HEAD paths equal; the pre-existing unstaged audit guard is explicitly separate.30/30 selected Team1 reference text hashes verified, audit/R50 preservation hashes match. User-reported attendance3/2/1 and two UPDATE failures remain unreproduced here; no fabricated SQL/log/results. Historical V11296/1296 and C866/66 (51 new Flash) remain separate invocations, not summed, and do not certify these incidents or physical/Server acceptance.

@@ -1,6 +1,17 @@
+## FINAL authoritative state — 2026-12-28 22:09:16 +07:00
+Android F12-BUG-01: ANDROID_FIX_COMPLETE on ed007fd3c153bd180a8d73decf2bafd75aa1b776 (original Flash f594961, previous bugfix ad86278). Preserve ShiftClock class day, calendar/archive/per-shift UUID and Android Flash12 BOTH Local/Server. T1376/376 PASS; one full final-source suite1332/1332 PASS176suites/0fail/error/skip. Debug/QA builds and lints PASS;0errors,725/733warnings with0 added/removed versus ed007fd baseline. Audit12 frozen +34 protected hashes/7 methods/R50/stashes/index/HEAD/markers PASS. No source work or validation process remains. No commit/push/staging/stash deletion performed; F12 stash4bcb99a697a6a49953e936eaaa2aff77852e1243 and CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 retained. Full report: FLASH12_BUGFIX_FINAL_REPORT.md; evidence artifacts/flash12/bugfix-ed007fd. GO for Android handoff/review; whole issue BLOCKED_PENDING_BACKEND_DATE_NORMALIZATION (live3/3 acceptance NOT_TESTED); Student UPDATE BLOCKED_PENDING_VALID_IMAGE_AND_HTTP_EVIDENCE. Do not repeat completed analysis/tests/builds while source is unchanged. All earlier pending/old-base/Server-red-blue/old-audit-guard instructions below are historical and superseded.
+## Current resume on ed007fd — 2026-12-28 21:43:14 +07:00
+Original Flash baseline f594961; previous bugfix base ad86278; current bugfix base ed007fd3c153bd180a8d73decf2bafd75aa1b776. Verified bugfix stash4bcb99a697a6a49953e936eaaa2aff77852e1243 is retained; CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 is untouched. Selective restoration, not blanket apply: documents restored first, source adaptation pending current baseline lint (session2219). Preserve ed007fd ShiftClock/class-day/receipt/per-shift UUID/calendar/archive/report behavior and Android Flash12 in BOTH Local and Server; old red/blue compatibility instructions below are superseded. Do not restore old unrelated audit subject guard. All historical test results below are for old source and are NOT current validation. Old session5900 stopped because source changed. New evidence directory artifacts/flash12/bugfix-ed007fd. No staging/commit/Git mutation, migration or backend/device operation.
+
+## Latest Android date bugfix — 2026-12-28 21:31:52 +07:00
+User now authorizes scoped Android implementation, superseding investigation-only instructions in the historical text below. Read FLASH12_BUGFIX_CHECKPOINT.md, FLASH12_BUGFIX_TEST_RESULTS.md and FLASH12_BUGFIX_RESUME_PROMPT.md first. Android date changes implemented; final targeted84/84 PASS. Full final-source suite/build/lint active (session5900); existing entry audit subject guard is causing global/account test failures and is preserved. Full counts/build/lint pending. Backend history normalization/3-of-3 acceptance and Student UPDATE valid-image/HTTP evidence remain blocked. Flash/R50/backend/schema/auth unchanged, HEAD ad86278/index empty. This block supplements, and does not erase, earlier history.
+
 # Flash 12 API contract record
 
-Last updated: 2026-12-28 14:48:14 +07:00
+Last updated: 2026-12-28 21:08:48 +07:00
+
+## Investigation scope update
+The latest request additionally requires attendance date/filter/sync and Student UPDATE contract investigation. Existing Flash-only contract conclusions remain historical and do not establish Team1 attendance API confirmation. Distinguish repository/sample OpenAPI or code from the officially deployed Team1 contract; do not store tokens, personal student records or face/embedding payloads in this document.
 
 ## Current confirmation status — 2026-12-28 14:45 +07:00
 - Team3 sample contract INSPECTED and mock-tested13/13; Team2 APIs inspected/preserved. Official Team1/3 Flash-only contract NOT_CONFIRMED (user explicitly confirmed absent).
@@ -66,3 +77,13 @@ V1 full1296/1296 tests, Debug/QA builds and lint PASS; mock13/13 included. This 
 
 ## Final status — 2026-12-28 14:45 +07:00
 C8 final source/build/lint and66 affected tests PASS, including13 source-contract mocks. Final production search found no FlashServerClient construction; observed sample endpoint paths exist only in the unused adapter. Explicit baseline Server compatibility preserved; F12-011 remains BLOCKED_PENDING_SERVER_CONTRACT. Read the eight coordination questions above before any activation. Do not introduce recognition/attendance side effects, replace R50, invent proof fields or change database/business APIs to force compatibility.
+
+## Investigation checkpoint — 2026-12-28 21:00:50 +07:00 / AFTER BINV-02, BEFORE BINV-03
+Team1 3e4cf706 reference (not deployment confirmation): GET /api/v1/attendance (root alias /attendance) accepts date/checkin_date, OpenAPI declares format: date, but runtime code compares unchanged strings. AttendanceCreate.checkin_date is format: date; generic sync payload has additionalProperties without per-table date constraint. Need shared ISO wire policy, legacy-date compatibility and authoritative deployed revision. Student sync contract v2.0 explicitly validates portrait/192D and derives 512D/model only server-side; review pending, no Android R50 migration authorized.
+
+
+## Investigation checkpoint — 2026-12-28 21:03:24 +07:00 / AFTER BINV-03, BEFORE BINV-04
+UPDATE contract source clarification: actual 3e4cf706 face_service_client.py:16 DEFAULT_FACE_MODEL is r50; _process_student_offline_photo passes and verifies that constant. Earlier MBF wording is from v2 document/comments, not active model proof. Team1 must reconcile docs/source/deployment. POST /api/v1/sync/push can return HTTP200 with failed_change_ids/error_message (per-item rollback), while whole validation error can be422; HTTP200 alone is not UPDATE PASS. Missing actual response prevents choosing invalid image/no-face/vector/LWW/transport cause.
+
+## Investigation checkpoint — 2026-12-28 21:08:48 +07:00 / AFTER BINV-04, COMPLETE
+Investigation handoff complete: see FLASH12_BUG_INVESTIGATION.md sections3/4/6. Team1 must confirm deployed revision/endpoint, canonical ISO date on sync and REST with legacy compatibility, overnight class-day semantics, validation/query aliases, per-item rejection evidence and actual R50 versus stale MBF documentation. No Flash Server12 contract confirmation inferred from attendance source. BLOCKED_PENDING_SERVER_CONTRACT retained; no sample endpoint activation.

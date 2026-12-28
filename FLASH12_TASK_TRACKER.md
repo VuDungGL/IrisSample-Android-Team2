@@ -1,6 +1,14 @@
+## FINAL authoritative state — 2026-12-28 22:09:16 +07:00
+Android F12-BUG-01: ANDROID_FIX_COMPLETE on ed007fd3c153bd180a8d73decf2bafd75aa1b776 (original Flash f594961, previous bugfix ad86278). Preserve ShiftClock class day, calendar/archive/per-shift UUID and Android Flash12 BOTH Local/Server. T1376/376 PASS; one full final-source suite1332/1332 PASS176suites/0fail/error/skip. Debug/QA builds and lints PASS;0errors,725/733warnings with0 added/removed versus ed007fd baseline. Audit12 frozen +34 protected hashes/7 methods/R50/stashes/index/HEAD/markers PASS. No source work or validation process remains. No commit/push/staging/stash deletion performed; F12 stash4bcb99a697a6a49953e936eaaa2aff77852e1243 and CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 retained. Full report: FLASH12_BUGFIX_FINAL_REPORT.md; evidence artifacts/flash12/bugfix-ed007fd. GO for Android handoff/review; whole issue BLOCKED_PENDING_BACKEND_DATE_NORMALIZATION (live3/3 acceptance NOT_TESTED); Student UPDATE BLOCKED_PENDING_VALID_IMAGE_AND_HTTP_EVIDENCE. Do not repeat completed analysis/tests/builds while source is unchanged. All earlier pending/old-base/Server-red-blue/old-audit-guard instructions below are historical and superseded.
+## Current resume on ed007fd — 2026-12-28 21:43:14 +07:00
+Original Flash baseline f594961; previous bugfix base ad86278; current bugfix base ed007fd3c153bd180a8d73decf2bafd75aa1b776. Verified bugfix stash4bcb99a697a6a49953e936eaaa2aff77852e1243 is retained; CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 is untouched. Selective restoration, not blanket apply: documents restored first, source adaptation pending current baseline lint (session2219). Preserve ed007fd ShiftClock/class-day/receipt/per-shift UUID/calendar/archive/report behavior and Android Flash12 in BOTH Local and Server; old red/blue compatibility instructions below are superseded. Do not restore old unrelated audit subject guard. All historical test results below are for old source and are NOT current validation. Old session5900 stopped because source changed. New evidence directory artifacts/flash12/bugfix-ed007fd. No staging/commit/Git mutation, migration or backend/device operation.
+
+## Latest Android date bugfix — 2026-12-28 21:31:52 +07:00
+User now authorizes scoped Android implementation, superseding investigation-only instructions in the historical text below. Read FLASH12_BUGFIX_CHECKPOINT.md, FLASH12_BUGFIX_TEST_RESULTS.md and FLASH12_BUGFIX_RESUME_PROMPT.md first. Android date changes implemented; final targeted84/84 PASS. Full final-source suite/build/lint active (session5900); existing entry audit subject guard is causing global/account test failures and is preserved. Full counts/build/lint pending. Backend history normalization/3-of-3 acceptance and Student UPDATE valid-image/HTTP evidence remain blocked. Flash/R50/backend/schema/auth unchanged, HEAD ad86278/index empty. This block supplements, and does not erase, earlier history.
+
 # Flash 12 task tracker
 
-Last updated: 2026-12-28 14:48:14 +07:00
+Last updated: 2026-12-28 21:08:48 +07:00
 
 | ID | Task | Status | Evidence / remaining work |
 |---|---|---|---|
@@ -32,3 +40,24 @@ Overall: Local/shared/mock-client implementation and review completed; NOT fully
 | A11-04 | Protected files/model preservation | DONE | R50 expected/LFS SHA and size match;62 protected text files +14 Activity method hashes match HEAD |
 | A11-05 | V1/C8 XML/log/source manifest | IN_PROGRESS | Verify13 source hashes and each archived run independently; no unnecessary rerun |
 | A11-06 | Final audit report and resumable handoff | NOT_STARTED | GO/NO-GO separate from official acceptance; no Git mutation |
+
+## Post-integration bug investigation — latest authorized scope
+
+Phase11 audit is paused by the user's new investigation request. No production or data fixes are authorized; preserve pushed HEAD ad86278 and existing uncommitted edits.
+
+| ID | Work group | Status | Evidence / remaining work |
+|---|---|---|---|
+| BINV-01 | Git/checkpoint/log/contract inventory | DONE | HEADad86278 matches local origin; entry subject guard and TEST_RESULTS blank line preserved; no raw runtime proof available |
+| BINV-02 | F12-BUG-01 date paths, contract and baseline causality | DONE | Team1 3e4cf706 raw equality + mixed date passthrough confirmed; Android paths unchanged from f594961; runtime deployment/SQL caveat retained |
+| BINV-03 | Separate Student UPDATE rejection investigation | DONE | Source/contract/log inventory complete; incident cause UNCONFIRMED_PENDING_RUNTIME_EVIDENCE; portrait/vector validation, partial failure and existing guard distinguished |
+| BINV-04 | Investigation report / resumable checkpoint handoff | DONE | Report and all six checkpoints complete; HEAD/index/backend/model/source preserved; no implementation |
+
+## Investigation checkpoint — 2026-12-28 21:00:50 +07:00 / AFTER BINV-02, BEFORE BINV-03
+BINV-02 DONE for available source/contract/baseline evidence; deployed endpoint/revision, scoped responses and anonymized SQL still missing. BINV-03 IN_PROGRESS: Student UPDATE separate from F12-BUG-01; examine image/face/vector rejection versus transport, LWW and pre-existing worktree audit guard. BINV-04 pending.
+
+
+## Investigation checkpoint — 2026-12-28 21:03:24 +07:00 / AFTER BINV-03, BEFORE BINV-04
+BINV-03 DONE for source/log inventory; incident root cause remains UNCONFIRMED_PENDING_RUNTIME_EVIDENCE. BINV-04 IN_PROGRESS report and final checkpoint/preservation verification. No fixes authorized. Track Team1 docs MBF versus source R50 discrepancy separately; do not replace Android R50.
+
+## Investigation checkpoint — 2026-12-28 21:08:48 +07:00 / AFTER BINV-04, COMPLETE
+BINV-04 DONE: FLASH12_BUG_INVESTIGATION.md complete; source/hash/Git preservation verified and six checkpoint files updated. Runtime attribution remains open evidence collection, not unfinished source investigation. No fix implemented or authorized. Phase11 remains paused; no final-audit report or acceptance claim.

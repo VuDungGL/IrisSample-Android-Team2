@@ -1,6 +1,14 @@
+## FINAL authoritative state — 2026-12-28 22:09:16 +07:00
+Android F12-BUG-01: ANDROID_FIX_COMPLETE on ed007fd3c153bd180a8d73decf2bafd75aa1b776 (original Flash f594961, previous bugfix ad86278). Preserve ShiftClock class day, calendar/archive/per-shift UUID and Android Flash12 BOTH Local/Server. T1376/376 PASS; one full final-source suite1332/1332 PASS176suites/0fail/error/skip. Debug/QA builds and lints PASS;0errors,725/733warnings with0 added/removed versus ed007fd baseline. Audit12 frozen +34 protected hashes/7 methods/R50/stashes/index/HEAD/markers PASS. No source work or validation process remains. No commit/push/staging/stash deletion performed; F12 stash4bcb99a697a6a49953e936eaaa2aff77852e1243 and CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 retained. Full report: FLASH12_BUGFIX_FINAL_REPORT.md; evidence artifacts/flash12/bugfix-ed007fd. GO for Android handoff/review; whole issue BLOCKED_PENDING_BACKEND_DATE_NORMALIZATION (live3/3 acceptance NOT_TESTED); Student UPDATE BLOCKED_PENDING_VALID_IMAGE_AND_HTTP_EVIDENCE. Do not repeat completed analysis/tests/builds while source is unchanged. All earlier pending/old-base/Server-red-blue/old-audit-guard instructions below are historical and superseded.
+## Current resume on ed007fd — 2026-12-28 21:43:14 +07:00
+Original Flash baseline f594961; previous bugfix base ad86278; current bugfix base ed007fd3c153bd180a8d73decf2bafd75aa1b776. Verified bugfix stash4bcb99a697a6a49953e936eaaa2aff77852e1243 is retained; CSV stash1a77a3d15e43859cf390e7b25cf1a70b9f9618d6 is untouched. Selective restoration, not blanket apply: documents restored first, source adaptation pending current baseline lint (session2219). Preserve ed007fd ShiftClock/class-day/receipt/per-shift UUID/calendar/archive/report behavior and Android Flash12 in BOTH Local and Server; old red/blue compatibility instructions below are superseded. Do not restore old unrelated audit subject guard. All historical test results below are for old source and are NOT current validation. Old session5900 stopped because source changed. New evidence directory artifacts/flash12/bugfix-ed007fd. No staging/commit/Git mutation, migration or backend/device operation.
+
+## Latest Android date bugfix — 2026-12-28 21:31:52 +07:00
+User now authorizes scoped Android implementation, superseding investigation-only instructions in the historical text below. Read FLASH12_BUGFIX_CHECKPOINT.md, FLASH12_BUGFIX_TEST_RESULTS.md and FLASH12_BUGFIX_RESUME_PROMPT.md first. Android date changes implemented; final targeted84/84 PASS. Full final-source suite/build/lint active (session5900); existing entry audit subject guard is causing global/account test failures and is preserved. Full counts/build/lint pending. Backend history normalization/3-of-3 acceptance and Student UPDATE valid-image/HTTP evidence remain blocked. Flash/R50/backend/schema/auth unchanged, HEAD ad86278/index empty. This block supplements, and does not erase, earlier history.
+
 # Flash 12 append-only change log
 
-Last updated: 2026-12-28 14:48:14 +07:00
+Last updated: 2026-12-28 21:08:48 +07:00
 
 ## 2026-12-28 — F12-001 / F12-014 — session initialization
 - Files: six root FLASH12 documents.
@@ -128,3 +136,24 @@ Last updated: 2026-12-28 14:48:14 +07:00
 ## Phase11 — protected scope verified / before evidence audit
 - Actual R50 matches expected174383860bytes/SHA and committed LFS oid/size.62 protected canonical text hashes and14 non-Flash Activity method-body hashes match HEAD; raw file hashes archived locally.
 - Global tracked diff remains Activity Flash only, with no backend/model/schema/auth/role/business source changes. No old-project/emulator actions. Next inspect archived source manifest/XML/log/lint; no test/build rerun unless evidence or serious Flash defect requires it.
+
+## Post-integration bug investigation — before BINV-01
+- User superseded interrupted final audit with read-only investigation of mixed attendance dates and a separate Student UPDATE issue. No production/backend/database/data/model/Flash fix or Git mutation authorized.
+- Read all six checkpoint documents. Actual branch/HEAD verified: ad86278, matching local origin branch ref; f594961 remains baseline. Existing unstaged one-line changes in TEST_RESULTS and TransactionalOperationAudit.java belong to entry worktree and will be preserved.
+- Begin log/contract/date-path inventory; user-reported PostgreSQL/filter observations are not yet independently verified. No claim of Flash regression.
+
+## BINV-01 complete / before date-path investigation
+- BINV-02 intermediate: exact Team1 ZIP commit verified by archive comment despite filename variation; text-only reference manifest saved. Found raw equality filter at GET /attendance; next compare OpenAPI/baseline and sync. No runtime reproduction or production modification.
+- Preserved entry worktree subject-null/blank audit guard and TEST_RESULTS blank line. No source edits performed. No recent runtime evidence found; user confirms missing raw HTTP/SQL/log IDs.
+- User supplied Team1 source identity3e4cf706/Project_HKDN-main (1)(1).zip; locating and validating local archive. Date writers/sync already show differing storage strings; actual endpoint/deployed contract still needs tracing before runtime attribution.
+- BINV-02 in progress; read-only baseline/source comparison only.
+
+## Investigation checkpoint — 2026-12-28 21:00:50 +07:00 / AFTER BINV-02, BEFORE BINV-03
+AFTER BINV-02 / BEFORE BINV-03: verified exact Team1 archive revision, official reference OpenAPI date declarations, Local -> outbox -> server string passthrough, Server ISO writer and raw history filter. Captured baseline-comparison.json. No date/sync/business changes in committed Flash delta; no Flash regression established. Now investigating UPDATE independently.
+
+
+## Investigation checkpoint — 2026-12-28 21:03:24 +07:00 / AFTER BINV-03, BEFORE BINV-04
+AFTER BINV-03 / BEFORE BINV-04: traced Android validation/media serialization, Team1 FaceService/photo/vector validation, per-item failed_change_ids, rollback and Android retry handling. No incident request/response/log located in existing Flash artifacts or phase1 text. Identified pre-existing worktree guard risk separately and Team1 documentation/model mismatch (actual r50 versus stale MBF prose). Added 2 text reference files with supplemental manifest. No source/test/runtime mutation.
+
+## Investigation checkpoint — 2026-12-28 21:08:48 +07:00 / AFTER BINV-04, COMPLETE
+AFTER BINV-04: added FLASH12_BUG_INVESTIGATION.md; refreshed all six checkpoint headers/current states while retaining history and pre-existing TEST_RESULTS blank line. Final source preservation confirmed (audit guard SHA + R50 SHA unchanged); HEAD/branch/index/backend preserved;30/30 reference text hashes verified. Wrote investigation-final-verification.json in ignored artifacts. No source edit, new build/test result, network/SQL/device action or Git mutation.

@@ -117,25 +117,44 @@ public class FlashCaptureActivityRobolectricTest {
         invoke("stopContinuousColorFlash"); assertEquals(FlashSession.State.CANCELLED,session.state());
         assertRestored(); idle(30000); assertEquals(0,completed);
     }
-    @Test public void serverKeepsBaselineRedBlueAndNeverGeneratesFlash12() throws Exception {
+    @Test public void serverStartsRandomValidFlash12ChallengeAndRestoresWindow() throws Exception {
         new AndroidSyncPrefs(activity).setServerMode(true);
-        assertNull(start()); assertTrue((Boolean)get("legacyServerFlashActive"));
-        assertEquals(3,get("colorFlashPhase")); assertEquals(LivenessLogic.State.FLASH_CHALLENGE,logic.getCurrentState());
-        idle(150); assertEquals(0,get("colorFlashPhase")); idle(150); assertEquals(1,get("colorFlashPhase"));
-        idle(350); assertEquals(0,get("colorFlashPhase")); idle(150); assertEquals(2,get("colorFlashPhase"));
-        idle(570); assertEquals(1,failed); assertEquals(0,completed); assertRestored();
+        FlashSession session = start();
+        assertNotNull(session);
+        FlashPalette.validate(session.colors());
+        assertFalse((Boolean) get("legacyServerFlashActive"));
+        assertEquals(LivenessLogic.State.FLASH_CHALLENGE, logic.getCurrentState());
+        assertEquals(1f, activity.getWindow().getAttributes().screenBrightness, 0);
+        invoke("stopContinuousColorFlash");
+        assertEquals(FlashSession.State.CANCELLED, session.state());
+        assertRestored();
     }
-    @Test public void baselineServerOpticalPassStillCompletesOnce() throws Exception {
-        new AndroidSyncPrefs(activity).setServerMode(true); start();
-        legacySamples();
-        idle(1370); assertEquals(1,completed); assertEquals(0,failed); assertRestored();
-        idle(30000); assertEquals(1,completed); assertEquals(0,failed);
+    @Test public void serverFlash12OpticalPassCompletesOnce() throws Exception {
+        new AndroidSyncPrefs(activity).setServerMode(true);
+        FlashSession session = start();
+        long generation = (Long) get("flashGeneration");
+        complete(session);
+        deliver(session, generation);
+        idle(220);
+        assertEquals(1, completed);
+        assertEquals(0, failed);
+        assertRestored();
+        idle(30000);
+        assertEquals(1, completed);
+        assertEquals(0, failed);
     }
-    @Test public void finishRequestRevokesQueuedLegacySuccessBeforePause() throws Exception {
-        new AndroidSyncPrefs(activity).setServerMode(true); start(); legacySamples();
-        idle(1150); activity.finish(); idle(220);
-        assertEquals(0,completed); assertEquals(0,failed);
-        controller.pause().stop(); assertRestored();
+    @Test public void finishRequestRevokesQueuedServerFlash12SuccessBeforePause() throws Exception {
+        new AndroidSyncPrefs(activity).setServerMode(true);
+        FlashSession session = start();
+        long generation = (Long) get("flashGeneration");
+        complete(session);
+        deliver(session, generation);
+        activity.finish();
+        idle(220);
+        assertEquals(0, completed);
+        assertEquals(0, failed);
+        controller.pause().stop();
+        assertRestored();
     }
     @Test public void supportedCameraLocksAndExistingWindowFlagAreRestored() throws Exception {
         android.hardware.Camera camera=android.hardware.Camera.open(0);

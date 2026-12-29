@@ -93,6 +93,43 @@ public class AndroidSyncPrefs implements ISyncPrefs {
         prefs.edit().putBoolean(KEY_SERVER_MODE, enabled).apply();
     }
 
+    // Keep the original file in its original mode. Never migrate an unowned local
+    // outbox to the first person who authenticates on a shared device.
+    private static final String ORIGINAL_SERVER = "original_db_is_server";
+
+    public static String databaseName(Context context) {
+        SharedPreferences p = context.getApplicationContext()
+                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        boolean server = p.getBoolean(KEY_SERVER_MODE, false);
+        if (server == p.getBoolean(ORIGINAL_SERVER, server)) return "attendance.db";
+        return server ? "attendance_server.db" : "attendance_local.db";
+    }
+
+    public boolean usesSeparateStores() { return prefs.contains(ORIGINAL_SERVER); }
+
+    // Older versions marked the initial import before login. If no server has
+    // ever owned this store, leave its rows (including unsent changes) local.
+    public boolean recoverUnboundSwitch() {
+        if (usesSeparateStores() || !isServerMode() || !prefs.getBoolean(KEY_INITIAL_IMPORT_DONE, false)
+                || getServerAccountId() != null || getLastSeq() != 0 || getScopeSignature() != null
+                || !getAuthToken().isEmpty() || !getRefreshToken().isEmpty()
+                || isAccountTransitionPending() || isScopeInvalid()) return false;
+        switchStorageMode(true);
+        return true;
+    }
+
+    public void switchStorageMode(boolean server) {
+        synchronized (AndroidSyncPrefs.class) {
+            boolean originalServer = prefs.getBoolean(ORIGINAL_SERVER,
+                    getServerAccountId() != null || getLastSeq() > 0 || getScopeSignature() != null
+                            || !getAuthToken().isEmpty());
+            prefs.edit().putBoolean(ORIGINAL_SERVER, originalServer)
+                    .putBoolean(KEY_SERVER_MODE, server).putBoolean(KEY_AUTO_SYNC, false)
+                    .remove(KEY_AUTH_TOKEN).remove("refresh_token")
+                    .putLong("session_generation", getSessionGeneration() + 1).apply();
+        }
+    }
+
     public boolean isInitialImportDone() {
         // Existing Server Mode installations have already imported their local data.
         return prefs.getBoolean(KEY_INITIAL_IMPORT_DONE, isServerMode());

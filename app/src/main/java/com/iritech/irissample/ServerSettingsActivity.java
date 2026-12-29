@@ -73,41 +73,26 @@ public class ServerSettingsActivity extends AppCompatActivity {
         }
 
         // Lưu chế độ khi người dùng chọn
-        radioStandalone.setOnClickListener(v -> {
-            prefs.setServerMode(false);
-            prefs.setAutoSyncEnabled(false);
-
-            switchAutoSync.setChecked(false);
-
-            SyncWorkScheduler.cancelAllSync(
-                    getApplicationContext()
-            );
-
-            AppNotice.makeText(
-                    this,
-                    "Dữ liệu chỉ lưu trên máy này",
-                    Toast.LENGTH_SHORT
-            ).show();
-            showSections();
-        });
-
-        radioServer.setOnClickListener(v -> {
-            DemoData.remove(DatabaseHelper.getInstance(this));
-            if (!prefs.isServerMode() && !prefs.isInitialImportDone()) {
-                DatabaseHelper.getInstance(this).enqueueAllForSync();
-                prefs.setInitialImportDone(true);
+        ModeChange change = new androidx.lifecycle.ViewModelProvider(this).get(ModeChange.class);
+        radioStandalone.setOnClickListener(v -> change.start(this, false));
+        radioServer.setOnClickListener(v -> change.start(this, true));
+        change.state.observe(this, stage -> {
+            if (stage == ModeChange.Stage.BUSY) {
+                progress = new android.app.AlertDialog.Builder(this)
+                        .setTitle("Đang chuyển chế độ…")
+                        .setView(new android.widget.ProgressBar(this))
+                        .setCancelable(false).show();
+                return;
             }
-            prefs.setServerMode(true);
-            SyncWorkScheduler.triggerSyncIfServerMode(this);
-
-            AppNotice.makeText(
-                    this,
-                    "Đã chuyển sang máy chủ chung",
-                    Toast.LENGTH_SHORT
-            ).show();
+            dismissProgress();
+            if (stage == ModeChange.Stage.FAILED) {
+                (prefs.isServerMode() ? radioServer : radioStandalone).setChecked(true);
+                AppNotice.makeText(this, "Chưa thể chuyển chế độ. Vui lòng thử lại.", Toast.LENGTH_LONG).show();
+                return;
+            }
             showSections();
+            returnToLogin();
         });
-
 
         editServerUrl = findViewById(R.id.editServerUrl);
         txtConnectionStatus = findViewById(R.id.txtConnectionStatus);
@@ -134,10 +119,11 @@ public class ServerSettingsActivity extends AppCompatActivity {
         btnSaveServer.setOnClickListener(v -> {
             try {
                 String url = validateUrl();
-                String oldRawUrl = prefs.hasConfiguredServer() ? prefs.getServerUrl() : "";
+                String oldRawUrl = prefs.getServerUrl();
                 String oldUrl = oldRawUrl == null || oldRawUrl.trim().isEmpty()
                         ? "" : SyncApiFactory.normalizeAndValidateBaseUrl(oldRawUrl);
 
+                boolean invalidate = !url.equals(oldUrl) && AccessPolicy.email() != null;
                 if (!url.equals(oldUrl)) {
                     com.iritech.irissample.sync.manager.SyncManager running =
                             com.iritech.irissample.sync.manager.SyncManager.getInstanceOrNull();
@@ -172,6 +158,11 @@ public class ServerSettingsActivity extends AppCompatActivity {
                 SyncApiFactory.clearCache();
                 showSections();
 
+                if (invalidate) {
+                    AccessPolicy.clearSession(this);
+                    returnToLogin();
+                    return;
+                }
                 AppNotice.makeText(this,
                         "Đã lưu cấu hình máy chủ",
                         Toast.LENGTH_SHORT).show();
@@ -362,6 +353,68 @@ public class ServerSettingsActivity extends AppCompatActivity {
                     break;
             }
         });
+    }
+
+    private android.app.AlertDialog progress;
+
+    private void dismissProgress() {
+        if (progress != null) progress.dismiss();
+        progress = null;
+    }
+
+    @Override protected void onDestroy() {
+        dismissProgress();
+        super.onDestroy();
+    }
+
+    private void returnToLogin() {
+        AppNotice.makeText(this, prefs.isServerMode()
+                ? "Hãy đăng nhập máy chủ. Dữ liệu cục bộ vẫn được giữ riêng trên máy."
+                : "Đã chuyển về dữ liệu cục bộ. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+        startActivity(new android.content.Intent(this, LoginActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        finish();
+    }
+
+    public static class ModeChange extends androidx.lifecycle.ViewModel {
+        enum Stage { BUSY, DONE, FAILED }
+        final androidx.lifecycle.MutableLiveData<Stage> state = new androidx.lifecycle.MutableLiveData<>();
+
+        void start(ServerSettingsActivity screen, boolean server) {
+            if (state.getValue() == Stage.BUSY || server == screen.prefs.isServerMode()) return;
+            android.content.Context app = screen.getApplicationContext();
+            state.setValue(Stage.BUSY);
+            new Thread(() -> {
+                try {
+                    switchMode(app, server);
+                    state.postValue(Stage.DONE);
+                } catch (RuntimeException failure) {
+                    state.postValue(Stage.FAILED);
+                }
+            }, "switch-storage-mode").start();
+        }
+    }
+
+    static void switchMode(android.content.Context app, boolean server) {
+        SyncWorkScheduler.cancelAllSync(app);
+        // Wait off the UI thread for the current sync/login to leave its critical section.
+        synchronized (SyncWorkScheduler.class) {
+            AndroidSyncPrefs prefs = new AndroidSyncPrefs(app);
+            if (prefs.isServerMode() == server) return;
+            AccessPolicy.clearSession(app);
+            StudentSession.clear();
+            AppNotificationStore.cancelSystemNotifications(app);
+            NextClassWidget.signedOut(app);
+            app.getSharedPreferences("user_prefs", MODE_PRIVATE).edit().clear().apply();
+            synchronized (DatabaseWriteLock.class) {
+                com.iritech.irissample.database.face.FaceDatabase.closeInstance();
+                com.iritech.irissample.sync.manager.SyncManager.releaseForModeChange();
+                SyncApiFactory.clearCache();
+                ImageCache.clear();
+                prefs.switchStorageMode(server);
+            }
+        }
     }
 
     /** Chỉ bày phần đang dùng được: địa chỉ khi chọn máy chủ, đồng bộ khi đã đăng nhập máy chủ. */

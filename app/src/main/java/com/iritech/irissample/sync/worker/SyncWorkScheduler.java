@@ -101,6 +101,8 @@ public class SyncWorkScheduler {
     }
 
     static synchronized SyncResult syncWithScope(Context context, SyncManager manager) {
+        // A worker may have captured the old repository before the mode switch.
+        if (manager != SyncManager.getInstanceOrNull()) return SyncResult.skippedAborted();
         com.iritech.irissample.SyncCenterHistory.Ticket ticket = com.iritech.irissample.SyncCenterHistory.begin(context);
         SyncResult result = performSyncWithScope(context, manager);
         com.iritech.irissample.SyncCenterHistory.finish(context, ticket, result);

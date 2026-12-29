@@ -934,7 +934,7 @@ protected void onCreate(Bundle savedInstanceState) {
         });
     }
 
-    /** Tối đa chờ tải dữ liệu lần đầu; quá hạn vẫn vào trang chủ, việc đồng bộ tiếp tục ở nền. */
+    /** Sau thời hạn này, cho phép tiếp tục trong khi đồng bộ chạy nền. */
     private static final long SERVER_PRELOAD_TIMEOUT_MS = 20_000L;
 
     /**
@@ -943,11 +943,29 @@ protected void onCreate(Bundle savedInstanceState) {
      */
     private void preloadServerDataThenOpenMain(int attempt) {
         final android.content.Context appContext = getApplicationContext();
+        AndroidSyncPrefs prefs = new AndroidSyncPrefs(this);
+        final boolean switched = prefs.usesSeparateStores();
+        final long generation = prefs.getSessionGeneration();
+        if (switched) {
+            buttonServerSettings.setEnabled(false);
+            buttonLogin.setText("Đang đồng bộ dữ liệu…");
+            android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+            int size = Math.round(24 * getResources().getDisplayMetrics().density);
+            android.graphics.drawable.Drawable progress = spinner.getIndeterminateDrawable().mutate();
+            progress.setBounds(0, 0, size, size);
+            buttonLogin.setCompoundDrawablesRelative(progress, null, null, null);
+            if (progress instanceof android.graphics.drawable.Animatable)
+                ((android.graphics.drawable.Animatable) progress).start();
+        }
         new Thread(() -> {
+            java.util.concurrent.atomic.AtomicBoolean loaded = new java.util.concurrent.atomic.AtomicBoolean();
             Thread sync = new Thread(() -> {
-                try { com.iritech.irissample.sync.worker.SyncWorkScheduler.syncNow(appContext); }
-                catch (RuntimeException failure) {
-                    android.util.Log.w("LoginActivity", "Cannot preload server data: " + failure.getMessage());
+                try {
+                    com.iritech.irissample.sync.model.SyncResult result =
+                            com.iritech.irissample.sync.worker.SyncWorkScheduler.syncNow(appContext);
+                    loaded.set(result.isSuccess() && result.getFailedCount() == 0);
+                } catch (RuntimeException failure) {
+                    android.util.Log.w("LoginActivity", "Cannot preload server data");
                 }
             }, "server-login-preload");
             sync.setDaemon(true);
@@ -956,16 +974,48 @@ protected void onCreate(Bundle savedInstanceState) {
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             runOnUiThread(() -> {
                 if (!isCurrentServerAttempt(attempt)) return;
-                buttonLogin.setEnabled(true);
-                buttonLogin.setText("Đăng nhập");
-                // Scheduling is best effort after authentication, never a reason to lose a valid login.
-                try { scheduleServerSync(); }
-                catch (RuntimeException schedulingUnavailable) {
-                    android.util.Log.w("LoginActivity", "Cannot schedule authenticated sync");
+                if (switched) {
+                    android.graphics.drawable.Drawable progress = buttonLogin.getCompoundDrawablesRelative()[0];
+                    if (progress instanceof android.graphics.drawable.Animatable)
+                        ((android.graphics.drawable.Animatable) progress).stop();
+                    buttonLogin.setCompoundDrawablesRelative(null, null, null, null);
+                    buttonServerSettings.setEnabled(true);
+                    if (!prefs.isServerMode() || generation != prefs.getSessionGeneration()
+                            || prefs.getAuthToken().isEmpty() || prefs.isScopeInvalid()) {
+                        serverLoginError(attempt, "Phiên đã thay đổi. Vui lòng đăng nhập lại.");
+                        return;
+                    }
+                    if (!loaded.get()) {
+                        new androidx.appcompat.app.AlertDialog.Builder(this)
+                                .setTitle(sync.isAlive() ? "Đồng bộ đang chạy" : "Đồng bộ chưa hoàn tất")
+                                .setMessage("Bạn có thể thử lại hoặc mở dữ liệu đã có của tài khoản máy chủ. Dữ liệu cục bộ vẫn được giữ riêng.")
+                                .setCancelable(false)
+                                .setPositiveButton("Thử lại", (d, w) -> preloadServerDataThenOpenMain(attempt))
+                                .setNegativeButton("Tiếp tục", (d, w) -> finishServerLogin(attempt, generation))
+                                .show();
+                        return;
+                    }
                 }
-                goToMain();
+                finishServerLogin(attempt, generation);
             });
         }, "server-login-preload-wait").start();
+    }
+
+    private void finishServerLogin(int attempt, long generation) {
+        if (!isCurrentServerAttempt(attempt)) return;
+        AndroidSyncPrefs prefs = new AndroidSyncPrefs(this);
+        if (!prefs.isServerMode() || generation != prefs.getSessionGeneration()
+                || prefs.getAuthToken().isEmpty() || prefs.isScopeInvalid()) {
+            serverLoginError(attempt, "Phiên đã thay đổi. Vui lòng đăng nhập lại.");
+            return;
+        }
+        buttonLogin.setEnabled(true);
+        buttonLogin.setText("Đăng nhập");
+        try { scheduleServerSync(); }
+        catch (RuntimeException schedulingUnavailable) {
+            android.util.Log.w("LoginActivity", "Cannot schedule authenticated sync");
+        }
+        goToMain();
     }
 
     private void publishServerSession(int attempt, String serverUrl, AuthRepository repository, MeResponse me,

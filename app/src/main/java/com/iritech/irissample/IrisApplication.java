@@ -40,7 +40,10 @@ public class IrisApplication extends Application {
                 ? AppCompatDelegate.MODE_NIGHT_YES
                 : AppCompatDelegate.MODE_NIGHT_NO);
         AccessPolicy.restoreSession(this);
-        if (new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isAccountTransitionPending()) {
+        com.iritech.irissample.sync.data.AndroidSyncPrefs syncPrefs =
+                new com.iritech.irissample.sync.data.AndroidSyncPrefs(this);
+        if (syncPrefs.recoverUnboundSwitch() || syncPrefs.isAccountTransitionPending()
+                || (syncPrefs.isServerMode() && syncPrefs.getAuthToken().isEmpty())) {
             AccessPolicy.clearSession(this);
         }
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {

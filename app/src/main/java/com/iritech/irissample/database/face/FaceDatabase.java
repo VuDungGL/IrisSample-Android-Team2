@@ -53,7 +53,7 @@ public abstract class FaceDatabase extends RoomDatabase {
                         FaceDatabase created = Room.databaseBuilder(
                                 context.getApplicationContext(),
                                 FaceDatabase.class,
-                                DATABASE_NAME
+                                DatabaseHelper.databaseName(context)
                         ).setJournalMode(JournalMode.TRUNCATE)
                                 .addCallback(new Callback() {
                                     @Override public void onOpen(SupportSQLiteDatabase db) {

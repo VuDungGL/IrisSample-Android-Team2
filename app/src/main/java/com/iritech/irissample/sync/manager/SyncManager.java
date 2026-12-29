@@ -69,6 +69,10 @@ public class SyncManager {
         return instance;
     }
 
+    public static synchronized void releaseForModeChange() {
+        instance = null;
+    }
+
     public static synchronized void resetInstanceForTesting() {
         instance = null;
     }

@@ -10,7 +10,9 @@ import java.security.NoSuchAlgorithmException;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
 
-    private static final String DATABASE_NAME = "attendance.db";
+    public static String databaseName(Context context) {
+        return com.iritech.irissample.sync.data.AndroidSyncPrefs.databaseName(context);
+    }
     private static final int DATABASE_VERSION = com.iritech.irissample.database.StudentSchema.VERSION;
 
     // ===================== ĐỒNG BỘ (v21) =====================
@@ -107,8 +109,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         synchronized (DatabaseWriteLock.class) {
             if (context == null) throw new IllegalArgumentException("Context must not be null");
             Context appContext = context.getApplicationContext();
-            java.io.File dbFile = appContext.getDatabasePath(DATABASE_NAME);
-            String key = dbFile != null ? dbFile.getAbsolutePath() : DATABASE_NAME;
+            java.io.File dbFile = appContext.getDatabasePath(databaseName(appContext));
+            String key = dbFile != null ? dbFile.getAbsolutePath() : databaseName(appContext);
             synchronized (DatabaseHelper.class) {
                 DatabaseHelper existing = INSTANCES.get(key);
                 if (existing == null) {
@@ -134,7 +136,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private final Context context;
 
     public DatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        super(context, databaseName(context), null, DATABASE_VERSION);
         this.context = context != null ? context.getApplicationContext() : null;
     }
 

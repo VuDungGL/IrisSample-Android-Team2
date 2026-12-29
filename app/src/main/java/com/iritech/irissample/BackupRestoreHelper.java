@@ -117,7 +117,7 @@ public class BackupRestoreHelper {
             this.dbHelper = DatabaseHelper.getInstance(context);
             
             // 3. Lấy đường dẫn file database hiện tại
-            File dbFile = context.getDatabasePath(DATABASE_NAME);
+            File dbFile = context.getDatabasePath(DatabaseHelper.databaseName(context));
             
             if (!dbFile.exists()) {
                 Log.e(TAG, "Database file not found: " + dbFile.getAbsolutePath());
@@ -237,7 +237,7 @@ public class BackupRestoreHelper {
             DatabaseHelper.resetInstance();
             
             // 3. Lấy đường dẫn file database
-            File dbFile = context.getDatabasePath(DATABASE_NAME);
+            File dbFile = context.getDatabasePath(DatabaseHelper.databaseName(context));
             
             // 4. Tạo file tạm để giải mã trước
             File tempFile = new File(context.getCacheDir(), "temp_restore.dat");

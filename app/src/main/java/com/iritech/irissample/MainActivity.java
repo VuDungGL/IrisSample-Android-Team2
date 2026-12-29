@@ -330,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
     /** Chỉ có ở bản thử (debug) và khi chưa nối máy chủ. */
     private boolean demoAllowed() {
         return BuildConfig.DEBUG
-                && !new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isServerMode()
+                && !new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).usesServerData()
                 && AccessPolicy.can(dbHelper, AccessPolicy.Action.DEMO, null);
     }
 

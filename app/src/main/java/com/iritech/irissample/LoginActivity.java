@@ -106,7 +106,7 @@ protected void onCreate(Bundle savedInstanceState) {
         boolean superAdminExists = dbHelper.isSuperAdminExists();
         android.util.Log.d("LoginActivity", "Super Admin exists: " + superAdminExists);
 
-        if (!superAdminExists && !new AndroidSyncPrefs(this).isServerMode()) {
+        if (!superAdminExists && !new AndroidSyncPrefs(this).usesServerData()) {
             // Chưa có Super Admin → KHÔNG BAO GIỜ hiển thị màn hình đăng nhập.
             if (permissionRequestPending) {
                 android.util.Log.d("LoginActivity", "Waiting for permission result...");
@@ -191,7 +191,9 @@ protected void onCreate(Bundle savedInstanceState) {
         }
 
         email = dbHelper.storedAdminEmail(email);
-        Cursor cursor = dbHelper.authenticateUser(email, password);
+        AndroidSyncPrefs prefs = new AndroidSyncPrefs(this);
+        boolean permitted = !prefs.isOfflineServer() || prefs.permitsOfflineAccount(dbHelper.getAdminIdByEmail(email));
+        Cursor cursor = permitted ? dbHelper.authenticateUser(email, password) : null;
 
         if (cursor != null && cursor.moveToFirst()) {
             String role     = cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_ADMIN_ROLE));
@@ -245,7 +247,8 @@ protected void onCreate(Bundle savedInstanceState) {
         if (source == null) return;
         AndroidSyncPrefs prefs = new AndroidSyncPrefs(this);
         String host = android.net.Uri.parse(prefs.getServerUrl()).getAuthority();
-        source.setText(!prefs.isServerMode() ? "Đang dùng: dữ liệu trên máy này"
+        source.setText(prefs.isOfflineServer() ? "Ngoại tuyến · Dùng tài khoản đã tải dữ liệu từ máy chủ"
+                : !prefs.isServerMode() ? "Đang dùng: dữ liệu trên máy này"
                 : host == null ? "Chưa nhập địa chỉ máy chủ" : "Đang dùng máy chủ " + host);
     }
 
@@ -354,6 +357,11 @@ protected void onCreate(Bundle savedInstanceState) {
     }
 
     private void goToMain(boolean showWelcome) {
+        if (!new AndroidSyncPrefs(this).permitsOfflineAccount(pendingAdminId)) {
+            AccessPolicy.clearSession(this);
+            AppNotice.makeText(this, "Vui lòng đăng nhập lại bằng tài khoản đã tải dữ liệu.", Toast.LENGTH_LONG).show();
+            return;
+        }
         StudentSession.signOut(); // giảng viên vào thì phiên sinh viên còn lại phải đóng
         AccessPolicy.signIn(pendingEmail, pendingRole, pendingAdminId);
         AccessPolicy.saveSession(this);
@@ -399,7 +407,8 @@ protected void onCreate(Bundle savedInstanceState) {
             pendingName = cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_ADMIN_FULL_NAME));
         }
         pendingAdminId = dbHelper.getAdminIdByEmail(email);
-        if (pendingAdminId == null || !("ADMIN".equals(pendingRole) || "SUPER_ADMIN".equals(pendingRole))) {
+        if (pendingAdminId == null || !new AndroidSyncPrefs(this).permitsOfflineAccount(pendingAdminId)
+                || !("ADMIN".equals(pendingRole) || "SUPER_ADMIN".equals(pendingRole))) {
             AccessPolicy.clearSession(this);
             return false;
         }
@@ -567,6 +576,7 @@ protected void onCreate(Bundle savedInstanceState) {
         if (pendingServerRepository != null) pendingServerRepository.discard();
         pendingServerRepository = null;
         if (buttonLogin != null) {
+            showSyncProgress(false);
             buttonLogin.setEnabled(true);
             buttonLogin.setText("Đăng nhập");
         }
@@ -607,7 +617,7 @@ protected void onCreate(Bundle savedInstanceState) {
             android.util.Log.d("LoginActivity",
                     "Critical permissions: " + granted + "/" + grantResults.length + " granted");
 
-            if (!dbHelper.isSuperAdminExists() && !new AndroidSyncPrefs(this).isServerMode()) {
+            if (!dbHelper.isSuperAdminExists() && !new AndroidSyncPrefs(this).usesServerData()) {
                 if (checkStoragePermission()) {
                     if (checkForBackupOnStartup()) return;
                     startActivity(new Intent(this, RegisterAdminActivity.class));
@@ -644,7 +654,7 @@ protected void onCreate(Bundle savedInstanceState) {
         if (requestCode == REQUEST_CODE_STORAGE_PERMISSION) {
             if (grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (!dbHelper.isSuperAdminExists() && !new AndroidSyncPrefs(this).isServerMode()) {
+                if (!dbHelper.isSuperAdminExists() && !new AndroidSyncPrefs(this).usesServerData()) {
                     if (checkForBackupOnStartup()) return;
                     startActivity(new Intent(this, RegisterAdminActivity.class));
                     finish();
@@ -934,7 +944,13 @@ protected void onCreate(Bundle savedInstanceState) {
         });
     }
 
-    /** Sau thời hạn này, cho phép tiếp tục trong khi đồng bộ chạy nền. */
+    private void showSyncProgress(boolean loading) {
+        buttonServerSettings.setEnabled(!loading);
+        buttonLogin.setVisibility(loading ? View.GONE : View.VISIBLE);
+        findViewById(R.id.serverSyncProgress).setVisibility(loading ? View.VISIBLE : View.GONE);
+    }
+
+    /** Chờ lâu hơn khi chuyển chế độ để tránh mở danh sách môn đang tải dở. */
     private static final long SERVER_PRELOAD_TIMEOUT_MS = 20_000L;
 
     /**
@@ -946,17 +962,7 @@ protected void onCreate(Bundle savedInstanceState) {
         AndroidSyncPrefs prefs = new AndroidSyncPrefs(this);
         final boolean switched = prefs.usesSeparateStores();
         final long generation = prefs.getSessionGeneration();
-        if (switched) {
-            buttonServerSettings.setEnabled(false);
-            buttonLogin.setText("Đang đồng bộ dữ liệu…");
-            android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
-            int size = Math.round(24 * getResources().getDisplayMetrics().density);
-            android.graphics.drawable.Drawable progress = spinner.getIndeterminateDrawable().mutate();
-            progress.setBounds(0, 0, size, size);
-            buttonLogin.setCompoundDrawablesRelative(progress, null, null, null);
-            if (progress instanceof android.graphics.drawable.Animatable)
-                ((android.graphics.drawable.Animatable) progress).start();
-        }
+        if (switched) showSyncProgress(true);
         new Thread(() -> {
             java.util.concurrent.atomic.AtomicBoolean loaded = new java.util.concurrent.atomic.AtomicBoolean();
             Thread sync = new Thread(() -> {
@@ -970,25 +976,27 @@ protected void onCreate(Bundle savedInstanceState) {
             }, "server-login-preload");
             sync.setDaemon(true);
             sync.start();
-            try { sync.join(SERVER_PRELOAD_TIMEOUT_MS); }
+            // A mode change may rebuild the subject cache. Do not open a partial roster.
+            try { sync.join(switched ? 90_000L : SERVER_PRELOAD_TIMEOUT_MS); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             runOnUiThread(() -> {
                 if (!isCurrentServerAttempt(attempt)) return;
                 if (switched) {
-                    android.graphics.drawable.Drawable progress = buttonLogin.getCompoundDrawablesRelative()[0];
-                    if (progress instanceof android.graphics.drawable.Animatable)
-                        ((android.graphics.drawable.Animatable) progress).stop();
-                    buttonLogin.setCompoundDrawablesRelative(null, null, null, null);
-                    buttonServerSettings.setEnabled(true);
+                    showSyncProgress(false);
                     if (!prefs.isServerMode() || generation != prefs.getSessionGeneration()
                             || prefs.getAuthToken().isEmpty() || prefs.isScopeInvalid()) {
                         serverLoginError(attempt, "Phiên đã thay đổi. Vui lòng đăng nhập lại.");
                         return;
                     }
+                    if (sync.isAlive()) {
+                        // Keep the user on login with a way back to offline mode.
+                        serverLoginError(attempt, "Máy chủ vẫn đang đồng bộ. Vui lòng đăng nhập lại sau hoặc chuyển sang ngoại tuyến.");
+                        return;
+                    }
                     if (!loaded.get()) {
                         new androidx.appcompat.app.AlertDialog.Builder(this)
-                                .setTitle(sync.isAlive() ? "Đồng bộ đang chạy" : "Đồng bộ chưa hoàn tất")
-                                .setMessage("Bạn có thể thử lại hoặc mở dữ liệu đã có của tài khoản máy chủ. Dữ liệu cục bộ vẫn được giữ riêng.")
+                                .setTitle("Đồng bộ chưa hoàn tất")
+                                .setMessage("Bạn có thể thử lại hoặc mở dữ liệu đã tải. Các thay đổi chưa gửi vẫn được giữ trên máy.")
                                 .setCancelable(false)
                                 .setPositiveButton("Thử lại", (d, w) -> preloadServerDataThenOpenMain(attempt))
                                 .setNegativeButton("Tiếp tục", (d, w) -> finishServerLogin(attempt, generation))

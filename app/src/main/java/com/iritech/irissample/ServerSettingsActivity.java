@@ -62,7 +62,9 @@ public class ServerSettingsActivity extends AppCompatActivity {
         RadioButton radioServer =
                 findViewById(R.id.radioServer);
 
-        describe(radioStandalone, "Không cần mạng. Dữ liệu nằm trong điện thoại này.");
+        describe(radioStandalone, prefs.isOfflineServer()
+                ? "Đang dùng dữ liệu máy chủ ngoại tuyến. Nhấn lại để mở dữ liệu riêng trên máy."
+                : "Dùng dữ liệu đã tải khi mất mạng. Đăng nhập lại máy chủ để đồng bộ.");
         describe(radioServer, "Nhiều máy dùng chung dữ liệu. Cần mạng và tài khoản máy chủ.");
 
         // Hiển thị chế độ đã lưu
@@ -74,7 +76,14 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
         // Lưu chế độ khi người dùng chọn
         ModeChange change = new androidx.lifecycle.ViewModelProvider(this).get(ModeChange.class);
-        radioStandalone.setOnClickListener(v -> change.start(this, false));
+        radioStandalone.setOnClickListener(v -> {
+            if (prefs.isOfflineServer()) {
+                new android.app.AlertDialog.Builder(this).setTitle("Mở dữ liệu riêng trên máy?")
+                        .setMessage("Thay đổi ngoại tuyến vẫn được giữ để đồng bộ khi đăng nhập lại máy chủ.")
+                        .setNegativeButton("Hủy", null)
+                        .setPositiveButton("Mở", (dialog, which) -> change.start(this, false)).show();
+            } else change.start(this, false);
+        });
         radioServer.setOnClickListener(v -> change.start(this, true));
         change.state.observe(this, stage -> {
             if (stage == ModeChange.Stage.BUSY) {
@@ -369,7 +378,8 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
     private void returnToLogin() {
         AppNotice.makeText(this, prefs.isServerMode()
-                ? "Hãy đăng nhập máy chủ. Dữ liệu cục bộ vẫn được giữ riêng trên máy."
+                ? "Đăng nhập lại tài khoản máy chủ để đồng bộ thay đổi ngoại tuyến."
+                : prefs.isOfflineServer() ? "Đăng nhập bằng tài khoản đã tải dữ liệu để dùng ngoại tuyến."
                 : "Đã chuyển về dữ liệu cục bộ. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
         startActivity(new android.content.Intent(this, LoginActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
@@ -382,7 +392,7 @@ public class ServerSettingsActivity extends AppCompatActivity {
         final androidx.lifecycle.MutableLiveData<Stage> state = new androidx.lifecycle.MutableLiveData<>();
 
         void start(ServerSettingsActivity screen, boolean server) {
-            if (state.getValue() == Stage.BUSY || server == screen.prefs.isServerMode()) return;
+            if (state.getValue() == Stage.BUSY || (server == screen.prefs.isServerMode() && !screen.prefs.isOfflineServer())) return;
             android.content.Context app = screen.getApplicationContext();
             state.setValue(Stage.BUSY);
             new Thread(() -> {
@@ -401,7 +411,9 @@ public class ServerSettingsActivity extends AppCompatActivity {
         // Wait off the UI thread for the current sync/login to leave its critical section.
         synchronized (SyncWorkScheduler.class) {
             AndroidSyncPrefs prefs = new AndroidSyncPrefs(app);
-            if (prefs.isServerMode() == server) return;
+            if (prefs.isServerMode() == server && !prefs.isOfflineServer()) return;
+            boolean useCache = !server && prefs.isServerMode() && StudentSession.current(app) == null
+                    && !prefs.isScopeInvalid() && !prefs.isAccountTransitionPending();
             AccessPolicy.clearSession(app);
             StudentSession.clear();
             AppNotificationStore.cancelSystemNotifications(app);
@@ -412,7 +424,15 @@ public class ServerSettingsActivity extends AppCompatActivity {
                 com.iritech.irissample.sync.manager.SyncManager.releaseForModeChange();
                 SyncApiFactory.clearCache();
                 ImageCache.clear();
-                prefs.switchStorageMode(server);
+                String owner = useCache ? prefs.getServerAccountId() : null;
+                if (owner != null && !owner.isEmpty()) {
+                    try (android.database.Cursor row = DatabaseHelper.getInstance(app).getReadableDatabase()
+                            .rawQuery("SELECT 1 FROM admin a JOIN sync_meta m ON a.admin_id=m.meta_value "
+                                    + "WHERE m.meta_key='server_account_id' AND a.admin_id=?", new String[]{owner})) {
+                        if (!row.moveToFirst()) owner = null;
+                    }
+                } else owner = null;
+                prefs.switchStorageMode(server, owner);
             }
         }
     }

@@ -220,6 +220,8 @@ public class BackupRestoreHelper {
             dbHelper = DatabaseHelper.getInstance(context);
             if (dbHelper.isSuperAdminExists() && !AccessPolicy.can(dbHelper, AccessPolicy.Action.BACKUP, null)) return false;
             AndroidSyncPrefs prefs = new AndroidSyncPrefs(context);
+            if (prefs.isOfflineServer())
+                throw new IOException("Hãy đăng nhập lại máy chủ và đồng bộ trước khi khôi phục.");
             if (prefs.isServerMode()) {
                 SQLiteSyncRepository repo = new SQLiteSyncRepository(context);
                 if (repo.getPendingCount() > 0 || repo.getFailedCount() > 0)
@@ -699,9 +701,9 @@ public class BackupRestoreHelper {
         AndroidSyncPrefs prefs = new AndroidSyncPrefs(context);
         JsonObject identity = new JsonObject();
         identity.addProperty("version", 1);
-        identity.addProperty("mode", prefs.isServerMode() ? "server" : "local");
-        identity.addProperty("server", prefs.isServerMode() ? prefs.getServerUrl().trim().replaceAll("/+$", "") : "");
-        String owner = prefs.isServerMode() ? prefs.getServerAccountId()
+        identity.addProperty("mode", prefs.usesServerData() ? "server" : "local");
+        identity.addProperty("server", prefs.usesServerData() ? prefs.getServerUrl().trim().replaceAll("/+$", "") : "");
+        String owner = prefs.usesServerData() ? prefs.getServerAccountId()
                 : DatabaseHelper.getInstance(context).getAdminIdByEmail(AccessPolicy.email());
         if (owner == null || owner.isEmpty()) throw new IOException("Không xác định được tài khoản của bản sao lưu.");
         identity.addProperty("owner", owner);

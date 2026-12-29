@@ -59,6 +59,11 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         setContentView(R.layout.activity_forgot_password);
 
         syncPrefs = new AndroidSyncPrefs(this);
+        if (syncPrefs.isOfflineServer()) {
+            AppNotice.makeText(this, "Chuyển sang Máy chủ để đặt lại mật khẩu.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         serverMode = syncPrefs.isServerMode();
 
         initializeViews();

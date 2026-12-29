@@ -548,10 +548,10 @@ public class ProfileActivity extends AppCompatActivity {
         isEditMode = true;
         buttonEdit.setVisibility(View.GONE);
         layoutActionButtons.setVisibility(View.VISIBLE);
-        layoutPasswordSection.setVisibility(new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isServerMode()
+        layoutPasswordSection.setVisibility(new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).usesServerData()
                 ? View.GONE : View.VISIBLE);
         layoutAvatarButtons.setVisibility(View.VISIBLE);
-        if ("ADMIN".equals(currentUserRole)) {
+        if ("ADMIN".equals(currentUserRole) && !new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isOfflineServer()) {
             editTextEmail.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
             editTextEmail.setEnabled(true);
             editTextEmail.setFocusableInTouchMode(true);
@@ -588,8 +588,10 @@ public class ProfileActivity extends AppCompatActivity {
         if (!requireScreenAccess()) return;
         textViewError.setVisibility(View.GONE);
 
-        String password        = editTextPassword.getText().toString().trim();
-        String confirmPassword = editTextConfirmPassword.getText().toString().trim();
+        com.iritech.irissample.sync.data.AndroidSyncPrefs prefs = new com.iritech.irissample.sync.data.AndroidSyncPrefs(this);
+        boolean serverData = prefs.usesServerData();
+        String password        = serverData ? "" : editTextPassword.getText().toString().trim();
+        String confirmPassword = serverData ? "" : editTextConfirmPassword.getText().toString().trim();
         String fullName        = editTextFullName.getText().toString().trim();
         String newEmail        = editTextEmail.getText().toString().trim();
         String dob             = editTextDob.getText().toString().trim();
@@ -607,10 +609,10 @@ public class ProfileActivity extends AppCompatActivity {
             editTextEmail.requestFocus();
             return;
         }
-        if (!"ADMIN".equals(currentUserRole) && !newEmail.equals(currentUserEmail)) return;
+        if ((prefs.isOfflineServer() || !"ADMIN".equals(currentUserRole)) && !newEmail.equals(currentUserEmail)) return;
 
         if (isFirstLogin && "ADMIN".equals(currentUserRole) && password.isEmpty()
-                && !new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isServerMode()) {
+                && !serverData) {
             editTextPassword.setBackgroundResource(R.drawable.edit_text_error);
             editTextPassword.setError("Vui lòng đổi mật khẩu trong lần đăng nhập đầu tiên");
             editTextPassword.requestFocus();

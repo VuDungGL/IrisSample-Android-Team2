@@ -103,6 +103,7 @@ public class ServerSettingsRobolectricTest {
 
     @Test public void switchingKeepsLocalDataAndOutboxSeparate() {
         Context app = RuntimeEnvironment.getApplication();
+        prefs.setServerUrl("https://sync.example.invalid/");
         AccessPolicy.signIn("s@example.test");
         AccessPolicy.saveSession(app);
         DatabaseHelper local = DatabaseHelper.getInstance(app);
@@ -123,7 +124,43 @@ public class ServerSettingsRobolectricTest {
                 "test-access", "test-refresh", () -> true));
         assertEquals("REMOTE", server.getAdminIdByEmail(admin.email));
         assertEquals(0, new com.iritech.irissample.sync.data.SQLiteSyncRepository(app).getPendingCount());
+        server.applyRemote(() -> server.getWritableDatabase().execSQL(
+                "INSERT INTO subjects(subject_id,subject_name,uuid) VALUES('A','Course','original')"));
         ServerSettingsActivity.switchMode(app, false);
+        org.junit.Assert.assertFalse(prefs.isServerMode());
+        org.junit.Assert.assertTrue(prefs.isOfflineServer());
+        org.junit.Assert.assertTrue(prefs.permitsOfflineAccount("REMOTE"));
+        org.junit.Assert.assertFalse(prefs.permitsOfflineAccount("OTHER"));
+        assertEquals("", prefs.getAuthToken());
+        DatabaseHelper offline = DatabaseHelper.getInstance(app);
+        org.junit.Assert.assertSame(server, offline);
+        org.junit.Assert.assertTrue(offline.verifyAdminPassword(admin.email, "test-only-password"));
+        assertEquals(1, offline.getWritableDatabase().compileStatement(
+                "UPDATE subjects SET subject_name='Offline' WHERE subject_id='A'").executeUpdateDelete());
+        int queued = new com.iritech.irissample.sync.data.SQLiteSyncRepository(app).getPendingCount();
+        org.junit.Assert.assertTrue(queued > 0);
+        ServerSettingsActivity.switchMode(app, true);
+        org.junit.Assert.assertFalse(prefs.isOfflineServer());
+        assertEquals("", prefs.getAuthToken());
+        com.iritech.irissample.auth.MeResponse.AdminInfo other = new com.iritech.irissample.auth.MeResponse.AdminInfo();
+        other.adminId = "OTHER";
+        other.email = "other@example.test";
+        other.role = "ADMIN";
+        try {
+            ServerSessionCoordinator.login(app, other, "test-only-password", "new-access", "new-refresh", () -> true);
+            org.junit.Assert.fail("Pending edits must stay with their owner");
+        } catch (ServerSessionCoordinator.SwitchBlocked expected) { }
+        assertEquals("REMOTE", prefs.getServerAccountId());
+        org.junit.Assert.assertTrue(ServerSessionCoordinator.login(app, admin, "test-only-password",
+                "test-access", "test-refresh", () -> true));
+        try (android.database.Cursor cursor = DatabaseHelper.getInstance(app).getSubjectById("A")) {
+            org.junit.Assert.assertTrue(cursor.moveToFirst());
+            assertEquals("Offline", cursor.getString(cursor.getColumnIndexOrThrow("subject_name")));
+        }
+        assertEquals(queued, new com.iritech.irissample.sync.data.SQLiteSyncRepository(app).getPendingCount());
+        ServerSettingsActivity.switchMode(app, false);
+        ServerSettingsActivity.switchMode(app, false);
+        org.junit.Assert.assertFalse(prefs.isOfflineServer());
         org.junit.Assert.assertSame(local, DatabaseHelper.getInstance(app));
         org.junit.Assert.assertNotNull(local.getAdminIdByEmail(admin.email));
         org.junit.Assert.assertNotEquals("REMOTE", local.getAdminIdByEmail(admin.email));

@@ -54,6 +54,11 @@ public class RegisterAdminActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isOfflineServer()) {
+            AppNotice.makeText(this, "Chuyển sang Máy chủ để tạo tài khoản.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
 
         dbHelper = DatabaseHelper.getInstance(this);
         isCreatingSuperAdmin = savedInstanceState == null ? !dbHelper.isSuperAdminExists()
@@ -491,7 +496,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (isCreatingSuperAdmin
-                && new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isServerMode()) {
+                && new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).usesServerData()) {
             startActivity(new Intent(this, LoginActivity.class));
             finish();
         }

@@ -97,10 +97,26 @@ public class AndroidSyncPrefs implements ISyncPrefs {
     // outbox to the first person who authenticates on a shared device.
     private static final String ORIGINAL_SERVER = "original_db_is_server";
 
+    private static final String OFFLINE_OWNER = "offline_server_owner";
+
+    public boolean isOfflineServer() {
+        return !isServerMode() && prefs.contains(OFFLINE_OWNER);
+    }
+
+    public boolean usesServerData() {
+        return isServerMode() || isOfflineServer();
+    }
+
+    public boolean permitsOfflineAccount(String adminId) {
+        return !isOfflineServer() || (adminId != null && adminId.equals(getServerAccountId())
+                && adminId.equals(prefs.getString(OFFLINE_OWNER, null))
+                && !isScopeInvalid() && !isAccountTransitionPending());
+    }
+
     public static String databaseName(Context context) {
         SharedPreferences p = context.getApplicationContext()
                 .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        boolean server = p.getBoolean(KEY_SERVER_MODE, false);
+        boolean server = p.getBoolean(KEY_SERVER_MODE, false) || p.contains(OFFLINE_OWNER);
         if (server == p.getBoolean(ORIGINAL_SERVER, server)) return "attendance.db";
         return server ? "attendance_server.db" : "attendance_local.db";
     }
@@ -118,12 +134,17 @@ public class AndroidSyncPrefs implements ISyncPrefs {
         return true;
     }
 
-    public void switchStorageMode(boolean server) {
+    private void switchStorageMode(boolean server) {
+        switchStorageMode(server, null);
+    }
+
+    public void switchStorageMode(boolean server, String offlineOwner) {
         synchronized (AndroidSyncPrefs.class) {
             boolean originalServer = prefs.getBoolean(ORIGINAL_SERVER,
                     getServerAccountId() != null || getLastSeq() > 0 || getScopeSignature() != null
                             || !getAuthToken().isEmpty());
             prefs.edit().putBoolean(ORIGINAL_SERVER, originalServer)
+                    .putString(OFFLINE_OWNER, server ? null : offlineOwner)
                     .putBoolean(KEY_SERVER_MODE, server).putBoolean(KEY_AUTO_SYNC, false)
                     .remove(KEY_AUTH_TOKEN).remove("refresh_token")
                     .putLong("session_generation", getSessionGeneration() + 1).apply();

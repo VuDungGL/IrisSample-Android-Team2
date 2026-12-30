@@ -121,6 +121,13 @@ public class AndroidSyncPrefs implements ISyncPrefs {
         return server ? "attendance_server.db" : "attendance_local.db";
     }
 
+    public static String localDatabaseName(Context context) {
+        SharedPreferences p = context.getApplicationContext()
+                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        if (!p.contains(ORIGINAL_SERVER)) return "attendance.db";
+        return p.getBoolean(ORIGINAL_SERVER, false) ? "attendance_local.db" : "attendance.db";
+    }
+
     public boolean usesSeparateStores() { return prefs.contains(ORIGINAL_SERVER); }
 
     // Older versions marked the initial import before login. If no server has

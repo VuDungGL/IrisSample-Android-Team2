@@ -111,6 +111,8 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
         Button btnSyncNow = findViewById(R.id.btnSyncNow);
         TextView txtSyncStatus = findViewById(R.id.txtSyncStatus);
+        Button btnMigrateLocalData = findViewById(R.id.btnMigrateLocalData);
+        TextView txtMigrateLocalStatus = findViewById(R.id.txtMigrateLocalStatus);
 
         String manualWorkId = getPreferences(MODE_PRIVATE).getString("manual_sync_id", null);
         if (manualWorkId != null) {
@@ -217,6 +219,55 @@ public class ServerSettingsActivity extends AppCompatActivity {
             }
         });
 
+
+        btnMigrateLocalData.setOnClickListener(v -> {
+            LocalToServerMigrator.Summary pending = LocalToServerMigrator.countLocalRecords(this);
+            if (pending.total() == 0) {
+                txtMigrateLocalStatus.setText("Không có dữ liệu Local Mode cần đồng bộ.");
+                btnMigrateLocalData.setVisibility(View.GONE);
+                return;
+            }
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Đẩy dữ liệu từ Local Mode?")
+                    .setMessage("Sẽ gộp " + pending.describe()
+                            + " vào tài khoản máy chủ hiện tại và đồng bộ lên máy chủ. Dữ liệu trùng mã sẽ được bỏ qua.")
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Đồng bộ ngay", (d, w) -> {
+                        btnMigrateLocalData.setEnabled(false);
+                        showSyncProgress(true);
+                        txtMigrateLocalStatus.setVisibility(View.VISIBLE);
+                        txtMigrateLocalStatus.setText("Đang đồng bộ dữ liệu…");
+                        android.content.Context app = getApplicationContext();
+                        new Thread(() -> {
+                            try {
+                                LocalToServerMigrator.Summary migrated = LocalToServerMigrator.migrateToServer(app);
+                                runOnUiThread(() -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    btnMigrateLocalData.setEnabled(true);
+                                    if (migrated.total() == 0) {
+                                        txtMigrateLocalStatus.setText("Tất cả dữ liệu Local Mode đã tồn tại trên tài khoản này.");
+                                        return;
+                                    }
+                                    txtMigrateLocalStatus.setText("Đã đưa vào hàng đợi: " + migrated.describe());
+                                    UUID workId = SyncWorkScheduler.triggerImmediateSync(app);
+                                    getPreferences(MODE_PRIVATE).edit().putString("manual_sync_id", workId.toString()).apply();
+                                    observeSyncStatus(workId, btnSyncNow, txtSyncStatus);
+                                });
+                            } catch (RuntimeException failure) {
+                                runOnUiThread(() -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    showSyncProgress(false);
+                                    btnMigrateLocalData.setEnabled(true);
+                                    String msg = failure.getMessage() != null ? failure.getMessage()
+                                            : "Không thể chuyển dữ liệu Local Mode.";
+                                    txtMigrateLocalStatus.setText(msg);
+                                    AppNotice.makeText(this, msg, Toast.LENGTH_LONG).show();
+                                });
+                            }
+                        }, "migrate-local-to-server").start();
+                    })
+                    .show();
+        });
 
         switchAutoSync.setChecked(prefs.isAutoSyncEnabled());
 
@@ -327,35 +378,47 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
     private LiveData<WorkInfo> manualSyncWork;
 
+    private void showSyncProgress(boolean syncing) {
+        View progressRow = findViewById(R.id.serverSyncProgress);
+        View syncButton = findViewById(R.id.btnSyncNow);
+        if (progressRow != null) progressRow.setVisibility(syncing ? View.VISIBLE : View.GONE);
+        if (syncButton != null) syncButton.setVisibility(syncing ? View.GONE : View.VISIBLE);
+    }
+
     private void observeSyncStatus(UUID workId, Button button, TextView status) {
         if (manualSyncWork != null) manualSyncWork.removeObservers(this);
         button.setEnabled(false);
-        status.setText("Đang chờ đồng bộ...");
+        showSyncProgress(true);
+        status.setText("");
         manualSyncWork = WorkManager.getInstance(this).getWorkInfoByIdLiveData(workId);
         manualSyncWork.observe(this, work -> {
             if (work == null) {
                 button.setEnabled(true);
+                showSyncProgress(false);
                 status.setText("Không tìm thấy yêu cầu đồng bộ.");
                 getPreferences(MODE_PRIVATE).edit().remove("manual_sync_id").apply();
                 return;
             }
-            button.setEnabled(work.getState().isFinished());
+            boolean finished = work.getState().isFinished();
+            button.setEnabled(finished);
+            showSyncProgress(!finished);
             switch (work.getState()) {
                 case ENQUEUED:
                     status.setText(work.getRunAttemptCount() > 0
-                            ? "Đang chờ lượt đồng bộ tiếp theo..." : "Đang chờ đồng bộ...");
+                            ? "Đang chờ lượt đồng bộ tiếp theo..." : "");
                     break;
                 case BLOCKED:
                     status.setText("Đang chờ lượt đồng bộ trước đó...");
                     break;
                 case RUNNING:
-                    status.setText("Đang đồng bộ...");
+                    status.setText("");
                     break;
                 case SUCCEEDED:
                 case FAILED:
                     String message = work.getOutputData().getString(SyncWorker.OUTPUT_MESSAGE);
                     status.setText(message != null ? message : work.getState() == WorkInfo.State.SUCCEEDED
                             ? "Đồng bộ thành công." : "Đồng bộ thất bại.");
+                    showSections();
                     break;
                 case CANCELLED:
                     status.setText("Yêu cầu đồng bộ đã bị hủy.");
@@ -444,6 +507,24 @@ public class ServerSettingsActivity extends AppCompatActivity {
         boolean signedIn = server && token != null && !token.trim().isEmpty();
         findViewById(R.id.sectionServer).setVisibility(server ? View.VISIBLE : View.GONE);
         findViewById(R.id.sectionSync).setVisibility(signedIn ? View.VISIBLE : View.GONE);
+
+        View btnMigrate = findViewById(R.id.btnMigrateLocalData);
+        TextView txtMigrate = findViewById(R.id.txtMigrateLocalStatus);
+        if (btnMigrate != null && txtMigrate != null) {
+            String email = AccessPolicy.email();
+            String role = signedIn && email != null ? DatabaseHelper.getInstance(this).getAdminRole(email) : null;
+            boolean canMigrate = signedIn && ("SUPER_ADMIN".equals(role) || "ADMIN".equals(role));
+            LocalToServerMigrator.Summary summary = canMigrate
+                    ? LocalToServerMigrator.countLocalRecords(this) : LocalToServerMigrator.Summary.empty();
+            if (summary.total() > 0) {
+                btnMigrate.setVisibility(View.VISIBLE);
+                txtMigrate.setVisibility(View.VISIBLE);
+                txtMigrate.setText("Có dữ liệu ở Local Mode: " + summary.describe());
+            } else {
+                btnMigrate.setVisibility(View.GONE);
+                txtMigrate.setVisibility(View.GONE);
+            }
+        }
     }
 
     private void showConnection(String message, int color) {

@@ -468,6 +468,85 @@ public class MainActivity extends AppCompatActivity {
         if (dashboard != null) dashboard.refresh();
     }
 
+    private boolean localMigrationPrompted;
+
+    private void maybePromptLocalMigration() {
+        if (localMigrationPrompted || isFinishing() || isDestroyed()
+                || (firstLoginPrompt != null && firstLoginPrompt.isShowing())) return;
+        com.iritech.irissample.sync.data.AndroidSyncPrefs prefs = new com.iritech.irissample.sync.data.AndroidSyncPrefs(this);
+        if (!prefs.isServerMode() || prefs.getAuthToken().isEmpty()) return;
+        if (!"SUPER_ADMIN".equals(currentUserRole) && !"ADMIN".equals(currentUserRole)) return;
+        LocalToServerMigrator.Summary pending = LocalToServerMigrator.countUnmigratedLocalRecords(this);
+        if (pending.total() == 0) return;
+        localMigrationPrompted = true;
+        new AlertDialog.Builder(this)
+                .setTitle("Đồng bộ dữ liệu từ Local Mode?")
+                .setMessage("Phát hiện dữ liệu mới ở Local Mode: " + pending.describe()
+                        + ".\nBạn có muốn gộp và đồng bộ lên máy chủ ngay không?")
+                .setNegativeButton("Để sau", null)
+                .setPositiveButton("Đồng bộ ngay", (d, w) -> {
+                    Context app = getApplicationContext();
+                    AlertDialog syncingDialog = buildSyncProgressDialog();
+                    syncingDialog.show();
+                    new Thread(() -> {
+                        try {
+                            LocalToServerMigrator.Summary migrated = LocalToServerMigrator.migrateToServer(app);
+                            com.iritech.irissample.sync.model.SyncResult syncResult = migrated.total() > 0
+                                    ? com.iritech.irissample.sync.worker.SyncWorkScheduler.syncNow(app) : null;
+                            runOnUiThread(() -> {
+                                if (syncingDialog.isShowing()) syncingDialog.dismiss();
+                                if (isFinishing() || isDestroyed()) return;
+                                refreshDashboard();
+                                String msg = migrated.total() == 0
+                                        ? "Dữ liệu Local Mode đã được đồng bộ trước đó."
+                                        : (syncResult != null && syncResult.isSuccess()
+                                                ? "Đã đồng bộ lên máy chủ: " + migrated.describe()
+                                                : "Đã lưu vào hàng đợi đồng bộ (" + migrated.describe() + "). Sẽ tự đồng bộ lại khi có mạng.");
+                                AppNotice.makeText(this, msg, Toast.LENGTH_LONG).show();
+                            });
+                        } catch (RuntimeException failure) {
+                            runOnUiThread(() -> {
+                                if (syncingDialog.isShowing()) syncingDialog.dismiss();
+                                if (isFinishing() || isDestroyed()) return;
+                                AppNotice.makeText(this,
+                                        failure.getMessage() != null ? failure.getMessage()
+                                                : "Không thể đồng bộ dữ liệu Local Mode.",
+                                        Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    }, "main-migrate-local-to-server").start();
+                })
+                .show();
+    }
+
+    private AlertDialog buildSyncProgressDialog() {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER);
+        int pad = FeatureUi.dp(this, 24);
+        row.setPadding(pad, pad, pad, pad);
+
+        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(
+                androidx.core.content.ContextCompat.getColor(this, R.color.colorPrimary)));
+        int size = FeatureUi.dp(this, 32);
+        row.addView(spinner, new android.widget.LinearLayout.LayoutParams(size, size));
+
+        TextView label = new TextView(this);
+        label.setText("Đang đồng bộ dữ liệu…");
+        label.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorPrimaryDark));
+        label.setTextSize(16f);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(FeatureUi.dp(this, 12));
+        row.addView(label, lp);
+
+        return new AlertDialog.Builder(this).setView(row).setCancelable(false).create();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -508,6 +587,7 @@ public class MainActivity extends AppCompatActivity {
         refreshFaceReview(false);
         updateNotificationBadge();
         startRealtimeNotificationPolling();
+        maybePromptLocalMigration();
         // A credential result can launch Admin before this onResume runs. Only
         // unlock after actually leaving for a destination and coming back.
         if (menuActionState == MenuActionState.NAVIGATING && navigationDepartureObserved) {

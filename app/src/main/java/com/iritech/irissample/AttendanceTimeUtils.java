@@ -22,8 +22,7 @@ public class AttendanceTimeUtils {
         String[] times = slot.substring(slot.indexOf('-') + 1).trim().split("(?i)\\s+đến\\s+");
         int start = validMinuteOfDay(times[0]);
         int end = validMinuteOfDay(times[1]);
-        return start >= 0 && end >= 0
-                && (end > start || (start >= 18 * 60 && end <= 6 * 60));
+        return start >= 0 && end > start; // Ca học phải kết thúc trong cùng ngày.
     }
 
     private static int validMinuteOfDay(String time) {
@@ -122,7 +121,7 @@ public class AttendanceTimeUtils {
         int min = Integer.parseInt(p[1]) + minutesToAdd;
         hour += min / 60;
         min = min % 60;
-        hour = hour % 24; // đề phòng ca học gần nửa đêm
+        hour = hour % 24; // hạn điểm danh muộn có thể sang 00:xx
         return String.format(Locale.getDefault(), "%02d:%02d:00", hour, min);
     }
 

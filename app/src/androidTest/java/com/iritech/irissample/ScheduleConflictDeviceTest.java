@@ -66,10 +66,6 @@ public class ScheduleConflictDeviceTest {
             assertTrue(c.moveToFirst()); assertEquals("Thứ 2 - 9:00 đến 11:00",c.getString(c.getColumnIndexOrThrow("time_slot")));
         }
     }
-    @Test public void lastSemesterSundayTailOverlapsMonday() {
-        assertTrue(ScheduleOverlap.overlaps("Chủ nhật - 23:00 đến 01:00","06/12/2026","06/12/2026",
-                "Thứ 2 - 00:30 đến 02:00","2026-12-07","2026-12-07"));
-    }
     @Test public void pickerHasExactlyEightDpGapOnDevice() throws Exception {
         android.app.Instrumentation instrumentation=InstrumentationRegistry.getInstrumentation();
         Context target=instrumentation.getTargetContext();

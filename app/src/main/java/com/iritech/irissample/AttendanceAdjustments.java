@@ -217,7 +217,7 @@ final class AttendanceAdjustments {
                 throw new IllegalArgumentException("Ngày nằm ngoài học kỳ");
             java.text.SimpleDateFormat clock = new java.text.SimpleDateFormat("yyyyMMdd HH:mm", java.util.Locale.ROOT);
             clock.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
-            if (new ShiftClock(db, subjectId).wallTime(session).compareTo(clock.format(new java.util.Date())) > 0)
+            if (session.compareTo(clock.format(new java.util.Date())) > 0)
                 throw new IllegalArgumentException("Chưa đến giờ học");
             AttendanceSummary current = AttendanceSummary.of(DatabaseHelper.getInstance(context), subjectId);
             if (current.sessionDays.contains(label) || current.ignoredDays.contains(label))

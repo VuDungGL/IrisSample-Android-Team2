@@ -215,8 +215,9 @@ public class AddSubjectActivity extends AppCompatActivity {
         startHour = hour;
         startMinute = minute;
         // Tự động gợi ý giờ kết thúc = giờ bắt đầu + 2 giờ 15 phút (3 tiết = 135 phút)
-        int totalMinutes = startHour * 60 + startMinute + 135;
-        endHour = (totalMinutes / 60) % 24;
+        // nhưng không quá 23:59 vì ca học phải kết thúc trong cùng ngày
+        int totalMinutes = Math.min(startHour * 60 + startMinute + 135, 23 * 60 + 59);
+        endHour = totalMinutes / 60;
         endMinute = totalMinutes % 60;
         updateAllTimeSlotViews();
     }
@@ -328,10 +329,9 @@ public class AddSubjectActivity extends AppCompatActivity {
         if (hasStart && hasEnd) {
             int startMin = startHour * 60 + startMinute;
             int endMin = endHour * 60 + endMinute;
-            boolean validOrder = (endMin > startMin) || (startMin >= 18 * 60 && endMin <= 6 * 60);
-            if (!validOrder) {
+            if (endMin <= startMin) {
                 hasTimeSlotError = true;
-                tvTimeSlotError.setText("Giờ kết thúc phải sau giờ bắt đầu");
+                tvTimeSlotError.setText("Giờ kết thúc phải sau giờ bắt đầu, trong cùng ngày");
                 tvTimeSlotError.setVisibility(View.VISIBLE);
             }
         }

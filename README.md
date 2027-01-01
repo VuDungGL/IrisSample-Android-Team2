@@ -51,7 +51,7 @@
   - Phát hiện khuôn mặt bằng **ML Kit**, trích xuất đặc trưng với **MobileFaceNet (192D / 512D)** và **ResNet50 ONNX (`w600k_r50.onnx`)**, tự động phát hiện trùng lặp khuôn mặt khi đăng ký.
   - Chống giả mạo qua thử thách ánh sáng (flash challenge), kiểm tra ảnh thật và bảo vệ phiên camera khi chuyển ứng dụng.
 - **Điểm danh linh hoạt:**
-  - Hỗ trợ điểm danh khuôn mặt, quét mã QR, nhiều ca học trong cùng một ngày và **ca học qua đêm**.
+  - Hỗ trợ điểm danh khuôn mặt, quét mã QR, nhiều ca học trong cùng một ngày.
 - **Đồng bộ 2 chiều tin cậy:**
   - Change Data Capture (CDC) bằng SQLite Triggers ghi nhận thay đổi vào `sync_outbox`, chống lặp bằng cờ `is_suppressed`, phân trang Push/Pull và three-way merge cho lịch chuyên cần.
 - **Báo cáo, CSV & Giao diện:**

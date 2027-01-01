@@ -268,6 +268,13 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
                     }
                     payload = sanitizePushPayload(tableName, payload,
                             "INSERT".equalsIgnoreCase(operation) || passwordChanged);
+                    // The local enrollment table has no tombstone column; explicitly revive it on the server.
+                    // Only for a new enrollment: an older queued edit must not undo someone else's removal.
+                    if ("enrollments".equals(tableName) && "INSERT".equalsIgnoreCase(operation)
+                            && payload.has("enrollment_status") && payload.get("enrollment_status").isJsonPrimitive()
+                            && "Enrolled".equals(payload.get("enrollment_status").getAsString())) {
+                        payload.add("deleted_at", JsonNull.INSTANCE);
+                    }
                 }
 
                 SyncChange change = new SyncChange(
@@ -1327,12 +1334,6 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
 
         JsonObject sanitized = payload.deepCopy();
         if ("students".equals(tableName)) sanitized.remove("photo_path");
-        // The local enrollment table has no tombstone column; explicitly revive it on the server.
-        if ("enrollments".equals(tableName) && sanitized.has("enrollment_status")
-                && sanitized.get("enrollment_status").isJsonPrimitive()
-                && "Enrolled".equals(sanitized.get("enrollment_status").getAsString())) {
-            sanitized.add("deleted_at", JsonNull.INSTANCE);
-        }
         sanitized.remove("expire_at");
 
         if (includePassword && "admin".equals(tableName) && sanitized.has("password")

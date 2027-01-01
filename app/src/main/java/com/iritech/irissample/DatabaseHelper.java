@@ -473,6 +473,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
             setLastSeq(0);
             getWritableDatabase().delete("sync_deferred", null, null);
+            getWritableDatabase().delete("sync_deleted_enrollments", null, null);
             enqueueAllForSync();
         }
     }
@@ -498,6 +499,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 db.delete("face_embeddings", null, null);
                 db.delete(TABLE_SYNC_OUTBOX, null, null);
                 db.delete("sync_deferred", null, null);
+                db.delete("sync_deleted_enrollments", null, null);
                 db.delete("sync_student_versions", null, null);
                 db.delete("sync_student_bases", null, null);
                 db.delete("sync_student_protected", null, null);

@@ -175,6 +175,22 @@ public class SyncStabilityAndConflictRobolectricTest {
         assertEquals(1, count("SELECT COUNT(*) FROM enrollments WHERE uuid='server-enrollment' AND enrollment_status='Enrolled'"));
     }
 
+    @Test public void queuedEnrollmentEditDoesNotAskTheServerToReviveIt() {
+        enrollFromServer();
+        db.execSQL("UPDATE enrollments SET enrollment_status='Enrolled' WHERE uuid='server-enrollment'");
+        SyncChange edit = repository.getPendingChanges(100).get(0);
+        assertEquals("UPDATE", edit.getOperation());
+        assertFalse(edit.getPayload().has("deleted_at"));
+    }
+
+    @Test public void deletedEnrollmentUuidsDoNotOutliveTheServerCache() {
+        enrollFromServer();
+        repository.applyPulledChanges(Collections.singletonList(enrollmentChange("DELETE", 2000L, 1L)), 1L);
+        assertEquals(1, count("SELECT COUNT(*) FROM sync_deleted_enrollments"));
+        dbHelper.clearServerCache();
+        assertEquals(0, count("SELECT COUNT(*) FROM sync_deleted_enrollments"));
+    }
+
     @Test public void deferredDeleteIsReplacedByRevivedRowInTheSamePull() {
         enrollFromServer();
         db.execSQL("UPDATE enrollments SET enrollment_status='Enrolled' WHERE uuid='server-enrollment'");

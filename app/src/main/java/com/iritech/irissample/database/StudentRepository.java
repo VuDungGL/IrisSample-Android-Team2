@@ -26,6 +26,12 @@ public final class StudentRepository {
                 new Object[]{studentId, subjectId}) > 0) return true;
         values.put("student_id", studentId);
         values.put("subject_id", subjectId);
+        // Keep the UUID the server still holds for this pair, otherwise it refuses the re-enrollment.
+        try (android.database.Cursor deleted = sql.query(
+                "SELECT uuid FROM sync_deleted_enrollments WHERE student_id=? AND subject_id=?",
+                new Object[]{studentId, subjectId})) {
+            if (deleted.moveToFirst()) values.put("uuid", deleted.getString(0));
+        }
         return sql.insert("enrollments", SQLiteDatabase.CONFLICT_IGNORE, values) != -1;
     }
 

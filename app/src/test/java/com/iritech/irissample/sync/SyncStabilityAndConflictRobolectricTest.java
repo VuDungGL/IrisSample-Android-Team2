@@ -5,7 +5,11 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.google.gson.JsonObject;
+import com.iritech.irissample.AccessPolicy;
+import com.iritech.irissample.AuthorizedTestSession;
 import com.iritech.irissample.DatabaseHelper;
+import com.iritech.irissample.database.StudentRepository;
+import com.iritech.irissample.database.face.FaceDatabase;
 import com.iritech.irissample.sync.api.MockSyncApi;
 import com.iritech.irissample.sync.data.InMemorySyncPrefs;
 import com.iritech.irissample.sync.data.SQLiteSyncRepository;
@@ -24,6 +28,9 @@ import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -145,6 +152,82 @@ public class SyncStabilityAndConflictRobolectricTest {
         repository.applyPulledChanges(Collections.singletonList(currentDelete), 2L);
         assertEquals(0, count("SELECT COUNT(*) FROM enrollments WHERE student_id='REJOIN' AND subject_id='COURSE'"));
         assertEquals(1, count("SELECT COUNT(*) FROM students WHERE student_id='REJOIN'"));
+    }
+
+    /** TEN-08: remove on the server, pull the tombstone, then enroll the same student again. */
+    @Test public void reenrollmentAfterServerDeleteReusesUuidAndClearsTombstone() throws Exception {
+        enrollFromServer();
+        repository.applyPulledChanges(Collections.singletonList(enrollmentChange("DELETE", 2000L, 1L)), 1L);
+        assertEquals(0, count("SELECT COUNT(*) FROM enrollments"));
+
+        reenroll();
+
+        List<SyncChange> pending = repository.getPendingChanges(100);
+        assertEquals(1, pending.size());
+        assertEquals("server-enrollment", pending.get(0).getUuid());
+        assertTrue(pending.get(0).getPayload().has("deleted_at"));
+        assertTrue(pending.get(0).getPayload().get("deleted_at").isJsonNull());
+
+        // The server revives the row and returns it on the next pull.
+        repository.markSynced(Collections.singletonList(pending.get(0).getChangeId()));
+        repository.applyPulledChanges(Collections.singletonList(
+                enrollmentChange("INSERT", pending.get(0).getUpdatedAt(), 2L)), 2L);
+        assertEquals(1, count("SELECT COUNT(*) FROM enrollments WHERE uuid='server-enrollment' AND enrollment_status='Enrolled'"));
+    }
+
+    @Test public void deferredDeleteIsReplacedByRevivedRowInTheSamePull() {
+        enrollFromServer();
+        db.execSQL("UPDATE enrollments SET enrollment_status='Enrolled' WHERE uuid='server-enrollment'");
+        repository.applyPulledChanges(Collections.singletonList(enrollmentChange("DELETE", 2000L, 1L)), 1L);
+        assertEquals(1, count("SELECT COUNT(*) FROM sync_deferred"));
+        SyncChange pending = repository.getPendingChanges(100).get(0);
+        repository.markSynced(Collections.singletonList(pending.getChangeId()));
+        repository.applyPulledChanges(Collections.singletonList(
+                enrollmentChange("INSERT", pending.getUpdatedAt(), 2L)), 2L);
+        assertEquals(0, count("SELECT COUNT(*) FROM sync_deferred"));
+        assertEquals(1, count("SELECT COUNT(*) FROM enrollments WHERE uuid='server-enrollment'"));
+    }
+
+    /** The server stamps removals with its own clock, which may be behind the phone's. */
+    @Test public void serverDeleteAppliesWhenPhoneClockIsAhead() {
+        enrollFromServer();
+        db.execSQL("UPDATE enrollments SET enrollment_status='Enrolled' WHERE uuid='server-enrollment'");
+        SyncChange pending = repository.getPendingChanges(100).get(0);
+        repository.markSynced(Collections.singletonList(pending.getChangeId()));
+        repository.applyPulledChanges(Collections.singletonList(
+                enrollmentChange("DELETE", pending.getUpdatedAt() - 300_000L, 1L)), 1L);
+        assertEquals(0, count("SELECT COUNT(*) FROM enrollments"));
+    }
+
+    private void enrollFromServer() {
+        dbHelper.applyRemote(() -> {
+            db.execSQL("INSERT INTO students(student_id,full_name,uuid,updated_at) VALUES('REJOIN','Student','student-uuid',1000)");
+            db.execSQL("INSERT INTO subjects(subject_id,subject_name,uuid,updated_at) VALUES('COURSE','Course','subject-uuid',1000)");
+            db.execSQL("INSERT INTO enrollments(student_id,subject_id,uuid,enrollment_status,updated_at) VALUES('REJOIN','COURSE','server-enrollment','Enrolled',1000)");
+        });
+    }
+
+    private SyncChange enrollmentChange(String operation, long updatedAt, long seq) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("student_id", "REJOIN");
+        payload.addProperty("subject_id", "COURSE");
+        payload.addProperty("enrollment_status", "Enrolled");
+        SyncChange change = new SyncChange("change-" + seq, "server-enrollment", "enrollments", operation, payload, updatedAt);
+        change.setSeq(seq);
+        return change;
+    }
+
+    private void reenroll() throws Exception {
+        AuthorizedTestSession.start(context);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            assertTrue(worker.submit(() -> new StudentRepository(FaceDatabase.getInstance(context))
+                    .enrollExisting("REJOIN", "COURSE")).get(60, TimeUnit.SECONDS));
+        } finally {
+            worker.shutdownNow();
+            AccessPolicy.signOut();
+            FaceDatabase.closeInstance();
+        }
     }
 
     @Test public void lateDeletePreservesNewClassAndUuidOnlyDeleteCleansItsChildren() {

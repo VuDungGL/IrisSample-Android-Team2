@@ -63,6 +63,8 @@ public class AdminDetailActivity extends AppCompatActivity {
     private final ExecutorService faceWorker = Executors.newSingleThreadExecutor();
     private volatile boolean faceDestroyed;
     private float[] pendingFaceEmbedding;
+    /** Vector 192D của cùng ảnh, chỉ để đối chiếu với hồ sơ cũ. */
+    private float[] pendingLegacyEmbedding;
     private boolean faceBusy;
 
 
@@ -143,6 +145,7 @@ public class AdminDetailActivity extends AppCompatActivity {
         if (savedInstanceState != null && savedInstanceState.getFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this)) != null) {
             photoPath = savedInstanceState.getString("pending_photo");
             pendingFaceEmbedding = savedInstanceState.getFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this));
+            pendingLegacyEmbedding = savedInstanceState.getFloatArray("pending_face_192");
             if (photoPath != null) imageViewAvatar.setImageURI(Uri.fromFile(new File(photoPath)));
         }
     }
@@ -163,6 +166,7 @@ public class AdminDetailActivity extends AppCompatActivity {
     private void denyScreen() {
         faceDestroyed = true;
         pendingFaceEmbedding = null;
+        pendingLegacyEmbedding = null;
         FacePhotoFiles.deleteTemp(photoPath);
         for (EditText field : new EditText[]{editTextEmail, editTextFullName, editTextDob,
                 editTextPhone, editTextDescription, editTextPassword, editTextConfirmPassword}) {
@@ -281,6 +285,7 @@ public class AdminDetailActivity extends AppCompatActivity {
         if (!requireScreenAccess()) return;
         FacePhotoFiles.deleteTemp(photoPath);
         pendingFaceEmbedding = null;
+        pendingLegacyEmbedding = null;
         Cursor cursor = dbHelper.getAdminByEmail(targetAdminEmail);
         if (cursor != null && cursor.moveToFirst()) {
             editTextEmail.setText(cursor.getString(cursor.getColumnIndexOrThrow("email")));
@@ -405,6 +410,7 @@ public class AdminDetailActivity extends AppCompatActivity {
                     FacePhotoFiles.deleteTemp(photoPath);
                     photoPath = capturedPath;
                     pendingFaceEmbedding = capturedMbf; // Admin luu MBF/R50 512D
+                    pendingLegacyEmbedding = data.getFloatArrayExtra(FaceCaptureActivity.RESULT_FACE_EMBEDDING);
                     imageViewAvatar.setImageURI(Uri.fromFile(new File(photoPath)));
                 } else {
                     AppNotice.makeText(this, "Không nhận được ảnh hợp lệ.", Toast.LENGTH_SHORT).show();
@@ -433,7 +439,7 @@ public class AdminDetailActivity extends AppCompatActivity {
                 Rect bounds = new Rect(faces.get(0).getBoundingBox());
                 if (!bounds.intersect(0, 0, raw.getWidth(), raw.getHeight())) throw new IllegalArgumentException("Vùng mặt không hợp lệ");
                 crop = Bitmap.createBitmap(raw, bounds.left, bounds.top, bounds.width(), bounds.height());
-                float[] vector;
+                float[] vector, legacy;
                 String staged;
                 synchronized (DatabaseWriteLock.class) {
                     if (!hasScreenAccess()) throw new SecurityException();
@@ -448,10 +454,11 @@ public class AdminDetailActivity extends AppCompatActivity {
                     finally { aligned.recycle(); }
                     if (!Mbf512SimilarityCalculator.isValidEmbedding(vector)) throw new IllegalStateException("Embedding MBF/R50 không hợp lệ");
                     repo.prepareActiveGallery(mbfHelper);
-                float[] previous = repo.getActive512Embedding(adminId, "admins");
+                    legacy = faceMatchHelper.getFaceEmbedding(crop);
+                    float[] previous = repo.getAdminReference(adminId);
                     if (previous != null && !(Mbf512SimilarityCalculator.isValidEmbedding(previous)
                             ? Mbf512SimilarityCalculator.isMatch(previous, vector, FaceModelConfig.getMatchThreshold(this))
-                            : FaceSimilarityCalculator.isMatch(previous, faceMatchHelper.getFaceEmbedding(crop)))) {
+                            : FaceSimilarityCalculator.isMatch(previous, legacy))) {
                         throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                     }
                     DuplicateCheckResult duplicate = repo.checkDuplicateActive512(vector, "admins", adminId);
@@ -467,6 +474,7 @@ public class AdminDetailActivity extends AppCompatActivity {
                     FacePhotoFiles.deleteTemp(photoPath);
                     photoPath = staged;
                     pendingFaceEmbedding = vector;
+                    pendingLegacyEmbedding = legacy;
                     imageViewAvatar.setImageURI(Uri.fromFile(new File(staged)));
                     setFaceBusy(false);
                 });
@@ -652,6 +660,7 @@ public class AdminDetailActivity extends AppCompatActivity {
         if (faceBusy) return;
         final String stagedPhoto = photoPath;
         final float[] vector = pendingFaceEmbedding == null ? null : pendingFaceEmbedding.clone();
+        final float[] legacyVector = pendingLegacyEmbedding;
 
         setFaceBusy(true);
         faceWorker.execute(() -> {
@@ -669,7 +678,7 @@ public class AdminDetailActivity extends AppCompatActivity {
                 if (!hasScreenAccess()) throw new SecurityException();
                 DuplicateCheckResult duplicate = repo.updateAdminActive(targetAdminEmail, newEmail,
                         TextUtils.isEmpty(password) ? null : password,
-                        fullName, dob, phone, gender, finalPhoto, description, vector);
+                        fullName, dob, phone, gender, finalPhoto, description, vector, legacyVector);
                 if (duplicate.isDuplicate()) throw new IllegalArgumentException(duplicate.getMessage());
                 }
             } catch (Exception e) {
@@ -687,6 +696,7 @@ public class AdminDetailActivity extends AppCompatActivity {
                 postFaceUi(() -> {
                     photoPath = finalPhoto;
                     pendingFaceEmbedding = null;
+                    pendingLegacyEmbedding = null;
                     setFaceBusy(false);
 
             AppNotice.makeText(this, "Cập nhật thành công", Toast.LENGTH_SHORT).show();
@@ -738,6 +748,7 @@ public class AdminDetailActivity extends AppCompatActivity {
         state.putString("admin_detail_target", targetAdminEmail);
         state.putString("pending_photo", photoPath);
         state.putFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this), pendingFaceEmbedding);
+        state.putFloatArray("pending_face_192", pendingLegacyEmbedding);
         super.onSaveInstanceState(state);
     }
 

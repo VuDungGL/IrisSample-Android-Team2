@@ -65,6 +65,8 @@ public class ProfileActivity extends AppCompatActivity {
     private final ExecutorService faceWorker = Executors.newSingleThreadExecutor();
     private volatile boolean faceDestroyed;
     private float[] pendingFaceEmbedding;
+    /** Vector 192D của cùng ảnh, chỉ để đối chiếu với hồ sơ cũ. */
+    private float[] pendingLegacyEmbedding;
     private boolean faceBusy;
 
 
@@ -150,6 +152,7 @@ public class ProfileActivity extends AppCompatActivity {
         if (savedInstanceState != null && savedInstanceState.getFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this)) != null) {
             photoPath = savedInstanceState.getString("pending_photo");
             pendingFaceEmbedding = savedInstanceState.getFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this));
+            pendingLegacyEmbedding = savedInstanceState.getFloatArray("pending_face_192");
             if (photoPath != null) imageViewAvatar.setImageURI(Uri.fromFile(new File(photoPath)));
         }
     }
@@ -167,6 +170,7 @@ public class ProfileActivity extends AppCompatActivity {
         if (hasScreenAccess()) return true;
         faceDestroyed = true;
         pendingFaceEmbedding = null;
+        pendingLegacyEmbedding = null;
         FacePhotoFiles.deleteTemp(photoPath);
         photoPath = null;
         for (EditText field : new EditText[]{editTextEmail, editTextPassword, editTextConfirmPassword,
@@ -240,6 +244,7 @@ public class ProfileActivity extends AppCompatActivity {
         if (!requireScreenAccess()) return;
         FacePhotoFiles.deleteTemp(photoPath);
         pendingFaceEmbedding = null;
+        pendingLegacyEmbedding = null;
         Cursor cursor = dbHelper.getAdminByEmail(currentUserEmail);
         if (cursor != null && cursor.moveToFirst()) {
             editTextEmail.setText(cursor.getString(cursor.getColumnIndexOrThrow("email")));
@@ -409,6 +414,7 @@ public class ProfileActivity extends AppCompatActivity {
                     FacePhotoFiles.deleteTemp(photoPath);
                     photoPath = capturedPath;
                     pendingFaceEmbedding = capturedMbf; // Admin luu MBF/R50 512D
+                    pendingLegacyEmbedding = data.getFloatArrayExtra(FaceCaptureActivity.RESULT_FACE_EMBEDDING);
                     imageViewAvatar.setImageURI(Uri.fromFile(new File(photoPath)));
                 } else {
                     AppNotice.makeText(this, "Không nhận được ảnh hợp lệ.", Toast.LENGTH_SHORT).show();
@@ -481,13 +487,13 @@ public class ProfileActivity extends AppCompatActivity {
                 finally { aligned.recycle(); }
                 if (!Mbf512SimilarityCalculator.isValidEmbedding(vector)) throw new IllegalStateException("Embedding MBF/R50 không hợp lệ");
                 repo.prepareActiveGallery(mbfHelper);
-                float[] previous = repo.getActive512Embedding(adminId, "admins");
+                float[] legacy = faceMatchHelper.getFaceEmbedding(crop);
+                float[] previous = repo.getAdminReference(adminId);
                 if (Mbf512SimilarityCalculator.isValidEmbedding(previous)) {
                     if (!Mbf512SimilarityCalculator.isMatch(previous, vector, FaceModelConfig.getMatchThreshold(this)))
                         throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                 } else if (FaceSimilarityCalculator.isValidEmbedding(previous)) {
                     // Admin cu (192D) nang cap len 512D: xac minh cung model 192D truoc.
-                    float[] legacy = faceMatchHelper.getFaceEmbedding(crop);
                     if (!FaceSimilarityCalculator.isMatch(previous, legacy))
                         throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                 }
@@ -500,6 +506,7 @@ public class ProfileActivity extends AppCompatActivity {
                     FacePhotoFiles.deleteTemp(photoPath);
                     photoPath = staged;
                     pendingFaceEmbedding = vector;
+                    pendingLegacyEmbedding = legacy;
                     imageViewAvatar.setImageURI(Uri.fromFile(new File(staged)));
                     setFaceBusy(false);
                 });
@@ -657,6 +664,7 @@ public class ProfileActivity extends AppCompatActivity {
         final String oldEmail = currentUserEmail;
         final boolean completingSetup = isFirstLogin;
         final float[] vector = pendingFaceEmbedding == null ? null : pendingFaceEmbedding.clone();
+        final float[] legacyVector = pendingLegacyEmbedding;
         setFaceBusy(true);
         faceWorker.execute(() -> {
             String preparedPhoto = null;
@@ -672,7 +680,7 @@ public class ProfileActivity extends AppCompatActivity {
                 finalPhoto = preparedPhoto == null ? stagedPhoto : preparedPhoto;
                 DuplicateCheckResult duplicate = repo.updateAdminActive(oldEmail, newEmail,
                         TextUtils.isEmpty(password) ? null : password,
-                        fullName, dob, phone, gender, finalPhoto, description, vector);
+                        fullName, dob, phone, gender, finalPhoto, description, vector, legacyVector);
                 if (duplicate.isDuplicate()) throw new IllegalArgumentException(duplicate.getMessage());
                 // Advance this screen and its session together, before releasing the write lock.
                 // A later UI callback must never sign in over another principal.
@@ -711,6 +719,7 @@ public class ProfileActivity extends AppCompatActivity {
                 postFaceUi(() -> {
                     photoPath = finalPhoto;
                     pendingFaceEmbedding = null;
+                    pendingLegacyEmbedding = null;
                     setFaceBusy(false);
 
             if (completingSetup && completed) {
@@ -807,6 +816,7 @@ public class ProfileActivity extends AppCompatActivity {
         }
         state.putString("pending_photo", photoPath);
         state.putFloatArray("pending_face_" + FaceModelConfig.getActiveModel(this), pendingFaceEmbedding);
+        state.putFloatArray("pending_face_192", pendingLegacyEmbedding);
         super.onSaveInstanceState(state);
     }
 

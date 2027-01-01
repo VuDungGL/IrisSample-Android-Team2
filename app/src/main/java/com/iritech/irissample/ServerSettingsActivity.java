@@ -13,6 +13,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -73,7 +74,7 @@ public class ServerSettingsActivity extends AppCompatActivity {
         }
 
         // Lưu chế độ khi người dùng chọn
-        radioStandalone.setOnClickListener(v -> {
+        Runnable useThisDevice = () -> {
             prefs.setServerMode(false);
             prefs.setAutoSyncEnabled(false);
 
@@ -89,6 +90,22 @@ public class ServerSettingsActivity extends AppCompatActivity {
                     Toast.LENGTH_SHORT
             ).show();
             showSections();
+        };
+        radioStandalone.setOnClickListener(v -> {
+            SQLiteSyncRepository repo = new SQLiteSyncRepository(this);
+            int unsent = prefs.isServerMode() ? repo.getPendingCount() + repo.getFailedCount() : 0;
+            if (unsent == 0) {
+                useThisDevice.run();
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Còn " + unsent + " thay đổi chưa gửi")
+                    .setMessage("Các thay đổi này vẫn nằm trong máy nhưng máy chủ chưa nhận được. "
+                            + "Chúng chỉ được gửi khi bạn chuyển lại máy chủ chung.")
+                    .setPositiveButton("Vẫn chuyển", (dialog, which) -> useThisDevice.run())
+                    .setNegativeButton("Hủy", (dialog, which) -> dialog.cancel())
+                    .setOnCancelListener(dialog -> radioServer.setChecked(true))
+                    .show();
         });
 
         radioServer.setOnClickListener(v -> {

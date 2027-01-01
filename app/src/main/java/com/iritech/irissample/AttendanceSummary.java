@@ -111,9 +111,11 @@ final class AttendanceSummary {
         return null;
     }
 
+    private static boolean blank(String value) { return value == null || value.trim().isEmpty(); }
+
     /** startDate/endDate (dd/MM/yyyy hoặc yyyy-MM-dd) giới hạn theo kì; thiếu một bên thì lấy tất cả. */
     static AttendanceSummary load(SQLiteDatabase db, String subjectId, String startDate, String endDate) {
-        String start = startDate == null || endDate == null ? null : DatabaseHelper.dateKey(startDate);
+        String start = blank(startDate) || blank(endDate) ? null : DatabaseHelper.dateKey(startDate);
         String end = start == null ? null : DatabaseHelper.dateKey(endDate);
 
         Set<String> ignored = AttendanceAdjustments.ignoredDays(db, subjectId);

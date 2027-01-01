@@ -11,8 +11,6 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -60,7 +58,7 @@ public final class TeacherCsvImportViewModel extends ViewModel {
                 if (!allowed()) throw new IllegalStateException(TeacherCsvImport.PERMISSION_CHANGED);
                 try (InputStream in = app.getContentResolver().openInputStream(uri)) {
                     if (in == null) throw new IllegalArgumentException();
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                    try (BufferedReader reader = StudentCsvReader.open(in)) {
                         parsed = TeacherCsvParser.parse(reader);
                     }
                 }

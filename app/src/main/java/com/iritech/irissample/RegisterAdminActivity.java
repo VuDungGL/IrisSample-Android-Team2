@@ -4,6 +4,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.content.res.Configuration;
 
 import android.os.Bundle;
 import android.view.View;
@@ -42,7 +43,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
     private com.google.android.material.textfield.TextInputLayout tilEmail;
     private com.google.android.material.textfield.TextInputLayout tilPassword;
     private com.google.android.material.textfield.TextInputLayout tilConfirmPassword;
-    private com.google.android.material.textfield.TextInputLayout tilFullName;
+    private com.google.android.material.textfield.TextInputLayout tilFullName, tilPhone;
     private Button buttonEnrollIris;
     private TextView textViewIrisStatus;
 
@@ -87,6 +88,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
         tilPassword = findViewById(R.id.tilPassword);
         tilConfirmPassword = findViewById(R.id.tilConfirmPassword);
         tilFullName = findViewById(R.id.tilFullName);
+        tilPhone = findViewById(R.id.tilPhone);
         buttonEnrollIris = findViewById(R.id.buttonEnrollIris);
         textViewIrisStatus = findViewById(R.id.textViewIrisStatus);
 
@@ -94,6 +96,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
         FormValidator.setupTil(tilPassword, editTextPassword);
         FormValidator.setupTil(tilConfirmPassword, editTextConfirmPassword);
         FormValidator.setupTil(tilFullName, editTextFullName);
+        FormValidator.setupTil(tilPhone, editTextPhone);
 
         // Setup Spinner cho gioi tinh
         String[] genders = {"Nam", "Nữ", "Khác"};
@@ -254,16 +257,14 @@ public class RegisterAdminActivity extends AppCompatActivity {
 
         // Validate mã số giảng viên (chỉ khi tạo Admin thường)
         if (!isCreatingSuperAdmin && !adminCode.matches("^GV\\d{9}$")) {
-            editTextAdminCode.setBackgroundResource(R.drawable.edit_text_error);
-            editTextAdminCode.setError("Mã số giảng viên không đúng định dạng (VD: GV202612345)");
+            FormValidator.showError(editTextAdminCode, "Mã số giảng viên không đúng định dạng (VD: GV202612345)");
             editTextAdminCode.requestFocus();
             return;
         }
 
         // Validate số điện thoại (phải đúng 10 số)
         if (!phone.isEmpty() && !phone.matches("^0\\d{9}$")) {
-            editTextPhone.setBackgroundResource(R.drawable.edit_text_error);
-            editTextPhone.setError("Số điện thoại phải đúng 10 chữ số");
+            tilPhone.setError("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0");
             editTextPhone.requestFocus();
             return;
         }
@@ -275,8 +276,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
             return;
         }
         if (!isCreatingSuperAdmin && dbHelper.isAdminCodeExists(adminCode)) {
-            editTextAdminCode.setBackgroundResource(R.drawable.edit_text_error);
-            editTextAdminCode.setError("Mã giảng viên đã tồn tại trong hệ thống");
+            FormValidator.showError(editTextAdminCode, "Mã giảng viên đã tồn tại trong hệ thống");
             editTextAdminCode.requestFocus();
             return;
         }
@@ -378,7 +378,11 @@ public class RegisterAdminActivity extends AppCompatActivity {
 
                 DatePickerDialog datePickerDialog = new DatePickerDialog(
                         RegisterAdminActivity.this,
-                        android.R.style.Theme_Holo_Light_Dialog_NoActionBar, // Theme cho spinner mode
+                        // Theme cho spinner mode, theo chế độ sáng hoặc tối đang bật
+                        (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                                == Configuration.UI_MODE_NIGHT_YES
+                                ? android.R.style.Theme_Holo_Dialog_NoActionBar
+                                : android.R.style.Theme_Holo_Light_Dialog_NoActionBar,
                         new DatePickerDialog.OnDateSetListener() {
                             @Override
                             public void onDateSet(android.widget.DatePicker view, int selectedYear, int selectedMonth, int selectedDay) {

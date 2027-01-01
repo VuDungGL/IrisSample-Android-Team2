@@ -16,13 +16,16 @@ import java.util.TimeZone;
  */
 public class AttendanceTimeUtils {
 
+    /** Giờ tan muộn nhất, 23:44, để 15 phút điểm danh muộn vẫn nằm trong ngày học. */
+    static final int LAST_END_MINUTE = 23 * 60 + 44;
+
     public static boolean isValidTimeSlot(String slot) {
         if (slot == null || !slot.trim().matches("(?i)^(?:(?:thứ\\s*[2-7]|chủ nhật)(?:\\s*,\\s*(?:thứ\\s*[2-7]|chủ nhật))*)\\s*-\\s*\\d{1,2}:\\d{2}\\s+đến\\s+\\d{1,2}:\\d{2}$"))
             return false;
         String[] times = slot.substring(slot.indexOf('-') + 1).trim().split("(?i)\\s+đến\\s+");
         int start = validMinuteOfDay(times[0]);
         int end = validMinuteOfDay(times[1]);
-        return start >= 0 && end > start; // Ca học phải kết thúc trong cùng ngày.
+        return start >= 0 && end > start && end <= LAST_END_MINUTE;
     }
 
     private static int validMinuteOfDay(String time) {
@@ -121,7 +124,6 @@ public class AttendanceTimeUtils {
         int min = Integer.parseInt(p[1]) + minutesToAdd;
         hour += min / 60;
         min = min % 60;
-        hour = hour % 24; // hạn điểm danh muộn có thể sang 00:xx
         return String.format(Locale.getDefault(), "%02d:%02d:00", hour, min);
     }
 
@@ -136,18 +138,17 @@ public class AttendanceTimeUtils {
 
     /** Xác định trạng thái điểm danh tại thời điểm hiện tại so với khung giờ ca học. */
     public static String evaluateCheckinWindow(String currentTimeHms, TimeWindow w) {
-        int start = toSeconds(w.startTime);
-        int current = afterStart(toSeconds(currentTimeHms), start);
-        int onTimeLimit = afterStart(toSeconds(w.onTimeLimit), start);
-        int end = afterStart(toSeconds(w.endTime), start);
-        int lateLimit = afterStart(toSeconds(w.lateLimit), start);
-        if (current <= onTimeLimit) {
+        int current = toSeconds(currentTimeHms);
+        if (current < toSeconds(w.startTime)) {
+            return STATUS_CLOSED;
+        }
+        if (current <= toSeconds(w.onTimeLimit)) {
             return STATUS_ON_TIME_WINDOW;
         }
-        if (current <= end) {
+        if (current <= toSeconds(w.endTime)) {
             return STATUS_WAIT_END;
         }
-        if (current <= lateLimit) {
+        if (current <= toSeconds(w.lateLimit)) {
             return STATUS_LATE_WINDOW;
         }
         return STATUS_CLOSED;
@@ -161,18 +162,7 @@ public class AttendanceTimeUtils {
 
     /** Classify saved legacy records against the same 15-minute boundary as the recorder. */
     public static boolean isLateRecordedCheckin(String time, TimeWindow window) {
-        int start = toSeconds(window.startTime);
-        int limit = toSeconds(window.onTimeLimit);
-        int current = toSeconds(time);
-        if (toSeconds(window.endTime) < start || limit < start) {
-            current = afterStart(current, start);
-            limit = afterStart(limit, start);
-        }
         // Daytime legacy manual records before class still count as early arrivals.
-        return current > limit;
-    }
-
-    private static int afterStart(int seconds, int start) {
-        return seconds < start ? seconds + 24 * 3600 : seconds;
+        return toSeconds(time) > toSeconds(window.onTimeLimit);
     }
 }

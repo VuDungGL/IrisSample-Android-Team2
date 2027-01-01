@@ -107,19 +107,14 @@ public class LocalAttendanceDateRobolectricTest {
             assertTrue(c.moveToFirst()); assertEquals(isoToday, c.getString(0)); assertEquals(receipt.time, c.getString(1));
         }
     }
-    @Test public void lateScanAfterMidnightKeepsClassDayAtYearAndLeapBoundaries() {
+    @Test public void lastLateScanKeepsClassDayAtYearAndLeapBoundaries() {
         android.database.sqlite.SQLiteDatabase db = helper.getWritableDatabase();
-        db.execSQL("UPDATE subjects SET time_slot='Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, Chủ nhật - 22:00 đến 23:55' WHERE subject_id='M1'");
+        db.execSQL("UPDATE subjects SET time_slot='Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, Chủ nhật - 22:00 đến 23:44' WHERE subject_id='M1'");
         for (int[] day : new int[][]{{2026,Calendar.DECEMBER,31},{2028,Calendar.FEBRUARY,28},{2028,Calendar.FEBRUARY,29}}) {
             Calendar now = Calendar.getInstance(SmartSchedulePlanner.ZONE, Locale.ROOT);
             now.clear(); now.set(day[0],day[1],day[2],23,59);
             String classDay = AttendanceDate.formatVietnam(now.getTime());
             String slot = AttendanceRecorder.currentSlot(db, "M1", DatabaseHelper.dateKey(classDay), now.getTime());
-            assertEquals(classDay, AttendanceRecorder.storageDay(slot));
-            now.add(Calendar.MINUTE,6);
-            String nextDay = AttendanceDate.formatVietnam(now.getTime());
-            assertNotEquals(classDay,nextDay);
-            slot = AttendanceRecorder.currentSlot(db, "M1", DatabaseHelper.dateKey(nextDay), now.getTime());
             assertEquals(classDay, AttendanceRecorder.storageDay(slot));
         }
     }

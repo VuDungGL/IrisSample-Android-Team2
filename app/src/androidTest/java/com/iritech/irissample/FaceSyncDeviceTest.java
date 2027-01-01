@@ -74,7 +74,7 @@ public class FaceSyncDeviceTest {
         }
         ContentValues row = new ContentValues();
         row.put("subject_id", id); row.put("subject_name", "QA Face Sync " + id);
-        row.put("time_slot", "Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, Chủ nhật - 00:00 đến 23:59");
+        row.put("time_slot", "Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, Chủ nhật - 00:00 đến 23:44");
         row.put("instructor_id", "ADM_001"); row.put("subject_status", "ASSIGNED");
         helper.getWritableDatabase().insertOrThrow("subjects", null, row);
     }

@@ -215,8 +215,8 @@ public class AddSubjectActivity extends AppCompatActivity {
         startHour = hour;
         startMinute = minute;
         // Tự động gợi ý giờ kết thúc = giờ bắt đầu + 2 giờ 15 phút (3 tiết = 135 phút)
-        // nhưng không quá 23:59 vì ca học phải kết thúc trong cùng ngày
-        int totalMinutes = Math.min(startHour * 60 + startMinute + 135, 23 * 60 + 59);
+        // nhưng không quá giờ tan muộn nhất
+        int totalMinutes = Math.min(startHour * 60 + startMinute + 135, AttendanceTimeUtils.LAST_END_MINUTE);
         endHour = totalMinutes / 60;
         endMinute = totalMinutes % 60;
         updateAllTimeSlotViews();
@@ -516,7 +516,7 @@ public class AddSubjectActivity extends AppCompatActivity {
 
         String timeSlot = buildTimeSlotString();
         if (!timeSlot.isEmpty() && !SubjectValidator.isValidTimeSlot(timeSlot)) {
-            AppNotice.makeText(this, "Khung giờ học không hợp lệ", Toast.LENGTH_LONG).show();
+            AppNotice.makeText(this, "Giờ kết thúc phải sau giờ bắt đầu và không muộn hơn 23:44", Toast.LENGTH_LONG).show();
             return;
         }
 

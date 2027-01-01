@@ -268,6 +268,13 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
                     }
                     payload = sanitizePushPayload(tableName, payload,
                             "INSERT".equalsIgnoreCase(operation) || passwordChanged);
+                    // The local enrollment table has no tombstone column; explicitly revive it on the server.
+                    // Only for a new enrollment: an older queued edit must not undo someone else's removal.
+                    if ("enrollments".equals(tableName) && "INSERT".equalsIgnoreCase(operation)
+                            && payload.has("enrollment_status") && payload.get("enrollment_status").isJsonPrimitive()
+                            && "Enrolled".equals(payload.get("enrollment_status").getAsString())) {
+                        payload.add("deleted_at", JsonNull.INSTANCE);
+                    }
                 }
 
                 SyncChange change = new SyncChange(
@@ -775,6 +782,17 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
         }
     }
 
+    /** The server keeps a removed enrollment's UUID and rejects a lecturer's push that changes it. */
+    private void rememberDeletedEnrollment(SQLiteDatabase db, SyncChange change) {
+        String[] key = change.getPayload() == null ? null : naturalKey("enrollments", change.getPayload());
+        if (key == null) return;
+        ContentValues deleted = new ContentValues();
+        deleted.put("student_id", key[1]);
+        deleted.put("subject_id", key[2]);
+        deleted.put("uuid", change.getUuid());
+        db.insertWithOnConflict("sync_deleted_enrollments", null, deleted, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
     private void deleteRemoteChange(
             SQLiteDatabase db,
             SyncChange change
@@ -823,6 +841,7 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
             db.delete("subjects", "subject_id = ?", args);
             return;
         }
+        if ("enrollments".equals(change.getTableName())) rememberDeletedEnrollment(db, change);
         int deleted = db.delete(
                 change.getTableName(),
                 "uuid = ?",

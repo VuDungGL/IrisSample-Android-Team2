@@ -232,6 +232,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (!db.isReadOnly()) {
             db.execSQL("PRAGMA foreign_keys = ON;");
             db.execSQL("CREATE TABLE IF NOT EXISTS sync_deferred (seq INTEGER PRIMARY KEY, change_json TEXT NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS sync_deleted_enrollments (student_id TEXT NOT NULL, "
+                    + "subject_id TEXT NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY(student_id, subject_id))");
             if (hasColumn(db, TABLE_SYNC_OUTBOX, "status")
                     && !hasColumn(db, TABLE_SYNC_OUTBOX, "next_retry_at")) {
                 db.execSQL("ALTER TABLE sync_outbox ADD COLUMN next_retry_at INTEGER NOT NULL DEFAULT 0");
@@ -351,6 +353,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 " (status, change_id ASC)");
 
         db.execSQL("CREATE TABLE IF NOT EXISTS sync_deferred (seq INTEGER PRIMARY KEY, change_json TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS sync_deleted_enrollments (student_id TEXT NOT NULL, "
+                + "subject_id TEXT NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY(student_id, subject_id))");
         for (String t : SYNC_TABLES) {
             if (!hasColumn(db, t, "uuid")) {
                 db.execSQL("ALTER TABLE " + t + " ADD COLUMN uuid TEXT");
@@ -469,6 +473,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
             setLastSeq(0);
             getWritableDatabase().delete("sync_deferred", null, null);
+            getWritableDatabase().delete("sync_deleted_enrollments", null, null);
             enqueueAllForSync();
         }
     }
@@ -494,6 +499,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 db.delete("face_embeddings", null, null);
                 db.delete(TABLE_SYNC_OUTBOX, null, null);
                 db.delete("sync_deferred", null, null);
+                db.delete("sync_deleted_enrollments", null, null);
                 db.delete("sync_student_versions", null, null);
                 db.delete("sync_student_bases", null, null);
                 db.delete("sync_student_protected", null, null);

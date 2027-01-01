@@ -18,25 +18,30 @@ public class FormValidator {
         }
         String text = edt.getText() != null ? edt.getText().toString().trim() : "";
         if (TextUtils.isEmpty(text)) {
-            edt.setBackgroundResource(R.drawable.edit_text_error);
-            edt.setError(message);
-            edt.addTextChangedListener(new TextWatcher() {
-                @Override
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-                @Override
-                public void onTextChanged(CharSequence s, int start, int count, int after) {}
-
-                @Override
-                public void afterTextChanged(Editable s) {
-                    edt.setBackgroundResource(R.drawable.edit_text_background);
-                    edt.setError(null);
-                    edt.removeTextChangedListener(this);
-                }
-            });
+            showError(edt, message);
             return false;
         }
         return true;
+    }
+
+    /** Viền đỏ và lời nhắc tự mất khi người dùng sửa nội dung. */
+    public static void showError(final EditText edt, String message) {
+        edt.setBackgroundResource(R.drawable.edit_text_error);
+        edt.setError(message);
+        edt.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                edt.setBackgroundResource(R.drawable.edit_text_background);
+                edt.setError(null);
+                edt.removeTextChangedListener(this);
+            }
+        });
     }
 
     public static void setupTil(final TextInputLayout til, final EditText edt) {

@@ -9,7 +9,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
-/** Strict UTF-8 boundary shared by both student CSV import entry points. */
+/** Strict UTF-8 boundary shared by every CSV import. */
 final class StudentCsvReader {
     private StudentCsvReader() { }
 
@@ -21,12 +21,16 @@ final class StudentCsvReader {
         EncodingException(Throwable cause) { super(ENCODING_ERROR, cause); }
     }
 
+    /** Reading corrupt bytes throws CharacterCodingException instead of replacing them. */
+    static BufferedReader open(InputStream input) {
+        return new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)));
+    }
+
     /** Consumes and validates the complete file before any caller can persist its rows. */
     static StudentCsvParser.Result read(InputStream input) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input,
-                StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)))) {
+        try (BufferedReader reader = open(input)) {
             // Decode the whole file first: a schema error near the start must not hide
             // corrupt bytes later in the file or report them as ordinary row errors.
             StringBuilder csv = new StringBuilder();

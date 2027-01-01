@@ -67,12 +67,36 @@ public class ServerSettingsRobolectricTest {
     }
 
     @Test public void choosingLocalHidesServerParts() {
+        DatabaseHelper.getInstance(RuntimeEnvironment.getApplication()).getWritableDatabase()
+                .execSQL("DELETE FROM sync_outbox");
         prefs.setServerMode(true);
         prefs.setAuthToken("test-only");
         Activity screen = settings();
         screen.findViewById(R.id.radioStandalone).performClick();
         assertEquals(View.GONE, visibility(screen, R.id.sectionServer));
         assertEquals(View.GONE, visibility(screen, R.id.sectionSync));
+    }
+
+    @Test public void unsentChangesMustBeConfirmedBeforeChoosingLocal() {
+        prefs.setServerMode(true);
+        DatabaseHelper.getInstance(RuntimeEnvironment.getApplication()).enqueueAllForSync();
+        Activity screen = settings();
+        android.widget.RadioButton server = screen.findViewById(R.id.radioServer);
+
+        screen.findViewById(R.id.radioStandalone).performClick();
+        confirm(android.content.DialogInterface.BUTTON_NEGATIVE);
+        org.junit.Assert.assertTrue(prefs.isServerMode());
+        org.junit.Assert.assertTrue(server.isChecked());
+
+        screen.findViewById(R.id.radioStandalone).performClick();
+        confirm(android.content.DialogInterface.BUTTON_POSITIVE);
+        org.junit.Assert.assertFalse(prefs.isServerMode());
+    }
+
+    private static void confirm(int button) {
+        ((androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog())
+                .getButton(button).performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     }
 
     @Test public void loginSaysWhereItSignsIn() {

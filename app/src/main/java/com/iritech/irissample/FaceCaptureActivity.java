@@ -471,8 +471,7 @@ public class FaceCaptureActivity extends AppCompatActivity
                 if (mbfEnabled && MODE_CHECKIN.equals(mode) && FOLDER_STUDENTS.equals(targetFolder)) {
                     referenceMbf512Embedding = repo.getActive512Embedding(entityId, targetFolder);
                     if (!Mbf512SimilarityCalculator.isValidEmbedding(referenceMbf512Embedding)) {
-                        throw new IllegalStateException(
-                                "Sinh viên chưa có embedding 512D phù hợp. Cần cập nhật/ghi danh lại khuôn mặt trước khi điểm danh.");
+                        throw new IllegalStateException(MISSING_STUDENT_FACE);
                     }
                 }
                 if (mode == null && FaceSimilarityCalculator.isValidEmbedding(referenceEmbedding)
@@ -504,9 +503,7 @@ public class FaceCaptureActivity extends AppCompatActivity
                 });
             } catch (Exception | LinkageError e) {
                 Log.e(TAG, "Face initialization failed", e);
-                String missingMbf = "Sinh viên chưa có embedding MBF/R50 512D. Cần cập nhật/ghi danh lại khuôn mặt trước khi điểm danh.";
-                String message = missingMbf.equals(e.getMessage()) ? missingMbf
-                        : "Không thể xử lý khuôn mặt. Vui lòng thử lại.";
+                String message = initializationMessage(e);
                 runOnUiThread(() -> {
                     if (stopped) return;
                     tvStatus.setText(message);
@@ -2038,6 +2035,14 @@ public class FaceCaptureActivity extends AppCompatActivity
 //        }
 //    }
 
+    static final String MISSING_STUDENT_FACE =
+            "Sinh viên chưa có mẫu khuôn mặt phù hợp. Hãy ghi danh lại khuôn mặt trước khi điểm danh.";
+
+    static String initializationMessage(Throwable error) {
+        return MISSING_STUDENT_FACE.equals(error.getMessage()) ? MISSING_STUDENT_FACE
+                : "Không thể xử lý khuôn mặt. Vui lòng thử lại.";
+    }
+
     private boolean isStudentRegistration() {
         return !photoOnly && !isAutoCheckinMode && FOLDER_STUDENTS.equals(targetFolder)
                 && MODE_REGISTER.equals(getIntent().getStringExtra(EXTRA_MODE));
@@ -2117,7 +2122,7 @@ public class FaceCaptureActivity extends AppCompatActivity
                 if (!Mbf512SimilarityCalculator.isValidEmbedding(mbfEmbedding)) {
                     throw new IllegalArgumentException("Embedding MBF/R50 512D không hợp lệ");
                 }
-                float[] previousAdmin = repo.getActive512Embedding(entityId, targetFolder);
+                float[] previousAdmin = repo.getAdminReference(entityId);
                 if (Mbf512SimilarityCalculator.isValidEmbedding(previousAdmin)) {
                     if (!Mbf512SimilarityCalculator.isMatch(previousAdmin, mbfEmbedding, FaceModelConfig.getMatchThreshold(this))) {
                         throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");

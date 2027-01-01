@@ -135,7 +135,8 @@ final class UserErrorMessages {
 
     static String from(Throwable error, String fallback) {
         if (error instanceof ScheduleConflictGuard.Conflict) return error.getMessage();
-        if (error instanceof StudentCsvReader.EncodingException)
+        if (error instanceof StudentCsvReader.EncodingException
+                || error instanceof java.nio.charset.CharacterCodingException)
             return "Lỗi nhập CSV: " + StudentCsvReader.ENCODING_ERROR;
         return fromValidation(error == null ? null : error.getMessage(), fallback);
     }
@@ -151,6 +152,8 @@ final class UserErrorMessages {
             case "Thiếu mã hoặc tên sinh viên":
             case "Mã sinh viên trống":
             case "Mã sinh viên đã tồn tại":
+            case "Mã sinh viên đã tồn tại trong hệ thống":
+            case "Hãy chọn ảnh chỉ có một khuôn mặt":
             case "Email không hợp lệ":
             case "Email đã được sử dụng":
             case "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0":
@@ -168,6 +171,13 @@ final class UserErrorMessages {
             case StudentCsvParser.LINE_TOO_LONG:
             case StudentCsvParser.DOCUMENT_TOO_LARGE:
                 return message;
+            case "Vùng mặt không hợp lệ":
+            case "Vùng khuôn mặt không hợp lệ":
+            case "Không phát hiện đủ 5 điểm đặc trưng trên khuôn mặt":
+                return "Không nhìn rõ khuôn mặt trong ảnh. Hãy chọn ảnh khác.";
+            case "Khuôn mặt MBF/R50 không khớp với sinh viên hiện tại":
+            case "Khuôn mặt R50 không khớp sinh viên":
+                return "Khuôn mặt không khớp với sinh viên hiện tại";
             default:
                 return fallback;
         }

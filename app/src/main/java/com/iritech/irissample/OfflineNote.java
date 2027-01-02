@@ -20,7 +20,7 @@ final class OfflineNote {
                 : "\n\nMất mạng: đã lưu trong máy, sẽ đồng bộ sau. Không cần điểm danh lại.";
     }
 
-    private static boolean online(Context context) {
+    static boolean online(Context context) {
         ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
         if (manager == null) return false;
         Network active = manager.getActiveNetwork();

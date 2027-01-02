@@ -28,7 +28,8 @@ import java.util.concurrent.Executors;
 /** Camera sau. Chỉ lấy một khung mỗi lần, giải mã vùng vuông ở giữa ngoài luồng giao diện. */
 @SuppressWarnings("deprecation")
 final class QrCamera implements TextureView.SurfaceTextureListener {
-    interface Listener { void read(String code); }
+    /** Trả về false để camera đọc tiếp, ví dụ khi gặp mã QR không phải mã điểm danh. */
+    interface Listener { boolean read(String code); }
 
     private final Activity host;
     private final TextureView preview;
@@ -140,7 +141,7 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
                         String code = decode(data, w, h);
                         main.post(() -> {
                             if (source != camera) return;
-                            if (code == null) next(); else listener.read(code);
+                            if (code == null || !listener.read(code)) next();
                         });
                     });
                 } catch (java.util.concurrent.RejectedExecutionException ignored) { }
@@ -156,8 +157,7 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
         PlanarYUVLuminanceSource square = new PlanarYUVLuminanceSource(data, width, height,
                 (width - side) / 2, (height - side) / 2, side, side, false);
         try {
-            String code = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(square))).getText();
-            return code != null && code.startsWith("IRIQR1.") ? code : null;
+            return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(square))).getText();
         } catch (ReaderException | RuntimeException unreadable) {
             return null;
         }

@@ -17,9 +17,19 @@
             android:id="@+id/toolbar"
             style="@style/UiToolbar"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/ui_toolbar_height"
-            app:popupTheme="@style/AppTheme.PopupOverlay"
-            app:title="Cảnh báo chuyên cần" />
+            android:layout_height="wrap_content"
+            app:popupTheme="@style/AppTheme.PopupOverlay">
+
+            <!-- Tiêu đề riêng để xuống được hai dòng khi chữ hệ thống phóng to. -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="Cảnh báo chuyên cần"
+                android:textAppearance="@style/UiSectionTitle"
+                android:textColor="@color/colorTextPrimary" />
+        </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
     <LinearLayout

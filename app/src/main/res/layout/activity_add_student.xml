@@ -140,7 +140,7 @@
                     android:id="@+id/edtStudentDob"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Ví dụ: 15/08/2004 (tự sinh MK đăng nhập)"
+                    android:hint="Ví dụ: 15/08/2004"
                     android:inputType="date"
                     android:layout_marginBottom="4dp"  style="@style/UiInput"/>
 

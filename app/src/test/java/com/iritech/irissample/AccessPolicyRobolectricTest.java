@@ -201,9 +201,9 @@ public class AccessPolicyRobolectricTest {
         StudentListTestAwait.loaded(activity);
 
         java.lang.reflect.Method markAttendance = StudentListActivity.class
-                .getDeclaredMethod("markAttendance", String.class);
+                .getDeclaredMethod("markAttendance", String.class, boolean.class);
         markAttendance.setAccessible(true);
-        markAttendance.invoke(activity, "S1");
+        markAttendance.invoke(activity, "S1", false);
 
         try (android.database.Cursor rows = db.getReadableDatabase().rawQuery(
                 "SELECT COUNT(*) FROM " + DatabaseHelper.TABLE_CHECKIN_HISTORY, null)) {

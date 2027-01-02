@@ -28,7 +28,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
  */
 public final class StudentDobPassword {
     private static final String TAG = "StudentDobPassword";
-    private static final Pattern DOB_PATTERN = Pattern.compile("^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$");
+    private static final Pattern DOB_PATTERN = Pattern.compile("^(\\d{1,2})([/-])(\\d{1,2})\\2(\\d{4})$");
 
     private StudentDobPassword() {}
 
@@ -44,8 +44,8 @@ public final class StudentDobPassword {
         int day, month, year;
         try {
             day = Integer.parseInt(m.group(1));
-            month = Integer.parseInt(m.group(2));
-            year = Integer.parseInt(m.group(3));
+            month = Integer.parseInt(m.group(3));
+            year = Integer.parseInt(m.group(4));
         } catch (NumberFormatException invalid) {
             return null;
         }

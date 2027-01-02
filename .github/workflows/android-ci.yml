@@ -57,12 +57,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-android-${{ hashFiles('.github/workflows/android-ci.yml', 'app/build.gradle') }}
+          key: robolectric-android-v2-${{ hashFiles('.github/workflows/android-ci.yml', 'app/build.gradle') }}
+          restore-keys: |
+            robolectric-android-v2-
+            robolectric-android-
 
       - name: Tải trước gói Android của Robolectric
         shell: bash
         run: |
-          repository=https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented
+          mirrors=(
+            "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented"
+            "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented"
+          )
           cache="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
           for version in 9-robolectric-4913185-2-i7 10-robolectric-5803371-i7 14-robolectric-10818077-i7; do
             jar="android-all-instrumented-$version.jar"
@@ -71,11 +77,25 @@ jobs:
               continue
             fi
             mkdir -p "$(dirname "$target")"
-            url="$repository/$version/$jar"
-            checksum=$(curl -fsSL --retry 5 --retry-max-time 240 --max-time 120 "$url.sha512")
-            curl -fsSL --retry 5 --retry-max-time 240 --max-time 120 "$url" -o "$target.part"
-            printf '%s  %s\n' "$checksum" "$target.part" | sha512sum --check --status
-            mv "$target.part" "$target"
+            downloaded=0
+            for repo in "${mirrors[@]}"; do
+              url="$repo/$version/$jar"
+              rm -f "$target.part"
+              checksum=$(curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --retry-max-time 240 --max-time 120 "$url.sha512" || true)
+              if [[ -z "$checksum" ]]; then
+                continue
+              fi
+              if curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --retry-max-time 240 --max-time 120 "$url" -o "$target.part" \
+                 && printf '%s  %s\n' "$checksum" "$target.part" | sha512sum --check --status; then
+                mv "$target.part" "$target"
+                downloaded=1
+                break
+              fi
+            done
+            if [[ "$downloaded" -ne 1 ]]; then
+              echo "Failed to download $jar from all mirrors" >&2
+              exit 1
+            fi
           done
 
       - name: Chạy unit test

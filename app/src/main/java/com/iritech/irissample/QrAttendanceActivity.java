@@ -194,6 +194,9 @@ public final class QrAttendanceActivity extends AppCompatActivity {
 
     @Override protected void onDestroy() {
         stopPolling();
+        if (isFinishing() || closing) {
+            AppSystemNotifier.cancelOngoingQrSession(this);
+        }
         super.onDestroy();
     }
 
@@ -378,8 +381,12 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         card.setVisibility(View.VISIBLE);
         timer.removeCallbacks(expire);
         brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL);
-        title.setText(data.optString("subject_name"));
-        count.setText(data.optInt("checked_in") + "/" + data.optInt("enrolled") + " sinh viên đã điểm danh");
+        String subjectName = data.optString("subject_name");
+        int checkedIn = data.optInt("checked_in");
+        int enrolled = data.optInt("enrolled");
+        title.setText(subjectName);
+        count.setText(checkedIn + "/" + enrolled + " sinh viên đã điểm danh");
+        AppSystemNotifier.showOngoingQrSession(this, subjectId, subjectName, checkedIn, enrolled);
         recent = data.optJSONArray("recent");
         missingCount = Math.max(0, data.optInt("enrolled") - data.optInt("checked_in"));
         showList();
@@ -422,6 +429,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     }
 
     private void done(String message) {
+        AppSystemNotifier.cancelOngoingQrSession(this);
         if (identity.sameIdentity())
             SyncWorkScheduler.triggerSyncIfServerMode(getApplicationContext());
         if (!allowed()) return;

@@ -110,6 +110,13 @@ public final class AppNotificationStore {
             list = new ArrayList<>(list.subList(0, MAX_ITEMS));
         }
         save(context, recipientKey, list);
+        if (!item.read) {
+            int unread = 0;
+            for (NotificationItem n : list) {
+                if (!n.read) unread++;
+            }
+            AppSystemNotifier.show(context, item, Math.max(1, unread));
+        }
         return true;
     }
 
@@ -175,6 +182,7 @@ public final class AppNotificationStore {
     /** Clears system-tray notifications on logout / account switch so stale alerts cannot be opened. */
     public static void cancelSystemNotifications(Context context) {
         if (context == null) return;
+        NotificationPollWorker.cancel(context);
         try {
             NotificationManager manager = (NotificationManager) context.getApplicationContext()
                     .getSystemService(Context.NOTIFICATION_SERVICE);

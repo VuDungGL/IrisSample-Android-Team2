@@ -100,6 +100,8 @@ public class AttendanceManagementActivity extends AppCompatActivity {
 
     private ScrollView layoutSubTabOverview;
     private PieChart pieChartAttendance;
+    private View cardTrendChart;
+    private com.github.mikephil.charting.charts.BarChart barChartTrend;
     private TextView txtNoChartDataMessage;
     private View gridChartStats;
     private TextView txtStatRow1, txtStatRow2, txtStatRow3, txtStatRow4;
@@ -178,6 +180,11 @@ public class AttendanceManagementActivity extends AppCompatActivity {
                 new Intent(this, AttendanceWarningActivity.class).putExtra("subject_id", currentSubjectId)));
 
         findViewById(R.id.btnMissingToday).setOnClickListener(v -> showMissingToday());
+        View btnAnomaly = findViewById(R.id.btnAnomalyReport);
+        if (btnAnomaly != null) {
+            btnAnomaly.setOnClickListener(v -> startActivity(
+                    AnomalyReportActivity.intent(this, currentSubjectId)));
+        }
 
         btnSelectDateRange.setText("Ngày: " + todayStr);
 
@@ -286,6 +293,8 @@ public class AttendanceManagementActivity extends AppCompatActivity {
 
         layoutSubTabOverview = findViewById(R.id.layoutSubTabOverview);
         pieChartAttendance = findViewById(R.id.pieChartAttendance);
+        cardTrendChart = findViewById(R.id.cardTrendChart);
+        barChartTrend = findViewById(R.id.barChartTrend);
         txtNoChartDataMessage = findViewById(R.id.txtNoChartDataMessage);
         gridChartStats = findViewById(R.id.gridChartStats);
         txtStatRow1 = findViewById(R.id.txtStatRow1);
@@ -902,6 +911,16 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         attendanceAdapter = new AttendanceRecordAdapter(this, displayRecordList);
         attendanceAdapter.setOnItemClickListener(this::showStudentStatsDialog);
         recyclerAttendanceList.setAdapter(attendanceAdapter);
+        AttendanceSwipeHelper.attach(this, recyclerAttendanceList, new AttendanceSwipeHelper.Host() {
+            @Override public boolean isSwipeEnabled() {
+                return !isSemesterMode && !isOnlineReport();
+            }
+            @Override public String getSubjectId() { return currentSubjectId; }
+            @Override public String getActiveDateDdMmYyyy() { return singleDaySelectedDate; }
+            @Override public List<AttendanceRecord> getDisplayedRecords() { return displayRecordList; }
+            @Override public void onSwipeChanged() { applyFilterAndRefresh(); }
+            @Override public View getSnackbarAnchor() { return recyclerAttendanceList; }
+        });
 
     }
 
@@ -1154,6 +1173,7 @@ public class AttendanceManagementActivity extends AppCompatActivity {
                     : isOnlineReport() ? "Chưa có dữ liệu trên máy để phân tích đúng giờ và đi muộn."
                     : "Không có dữ liệu điểm danh cho thời gian này.");
             pieChartAttendance.setVisibility(View.GONE);
+            if (cardTrendChart != null) cardTrendChart.setVisibility(View.GONE);
             if (txtNoChartDataMessage != null) txtNoChartDataMessage.setVisibility(View.VISIBLE);
 
             txtStatRow1.setText(String.format(Locale.getDefault(), "%d SV", totalClassStudents));
@@ -1292,6 +1312,7 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         legendEntries.add(new com.github.mikephil.charting.components.LegendEntry("Vắng mặt", Legend.LegendForm.CIRCLE, 10f, 2f, null, ContextCompat.getColor(this, R.color.colorError)));
         if (globalExcusedCount > 0) legendEntries.add(new com.github.mikephil.charting.components.LegendEntry("Có phép", Legend.LegendForm.CIRCLE, 10f, 2f, null, ContextCompat.getColor(this, R.color.colorInfo)));
         legend.setCustom(legendEntries);
+        AttendanceTrendChartHelper.render(this, cardTrendChart, barChartTrend, summary);
 
         pieChartAttendance.animateY(800);
         pieChartAttendance.invalidate();

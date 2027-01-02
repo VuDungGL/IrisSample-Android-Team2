@@ -114,6 +114,8 @@ public class StudentSelfActivity extends AppCompatActivity {
             btnStudentNotif.setOnClickListener(v -> openStudentNotifications());
         }
         updateStudentNotificationBadge();
+        AppSystemNotifier.requestPermissionIfNeeded(this);
+        NotificationPollWorker.schedule(this);
         refresh = findViewById(R.id.studentSelfRefresh);
         refresh.setColorSchemeResources(R.color.colorPrimaryDark);
         refresh.setProgressBackgroundColorSchemeResource(R.color.colorCard);
@@ -122,7 +124,14 @@ public class StudentSelfActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, back);
         findViewById(R.id.studentNavHome).setOnClickListener(v -> open(HOME));
         findViewById(R.id.studentNavCourses).setOnClickListener(v -> open(COURSES));
+        View navQr = findViewById(R.id.studentNavScanQr);
+        if (navQr != null) navQr.setOnClickListener(v -> scan());
+        View navHistory = findViewById(R.id.studentNavHistory);
+        if (navHistory != null) navHistory.setOnClickListener(v -> openHistory(null, null));
         findViewById(R.id.studentNavMe).setOnClickListener(v -> open(ME));
+        if (state == null && getIntent().getBooleanExtra("open_qr_scan", false)) {
+            content.post(this::scan);
+        }
         api = createApi(session);
         faces = new androidx.lifecycle.ViewModelProvider(this).get(StudentFaceModel.class);
         faces.attach(session);
@@ -195,9 +204,10 @@ public class StudentSelfActivity extends AppCompatActivity {
         content.removeCallbacks(refreshHome);
         cancelCalls();
         int generation = ++requestGeneration;
-        FeatureUi.markActiveNav(this, page == HOME ? R.id.studentNavHome
+        FeatureUi.markActiveNav(this, form == HISTORY ? R.id.studentNavHistory
+                        : page == HOME ? R.id.studentNavHome
                         : page == COURSES ? R.id.studentNavCourses : R.id.studentNavMe,
-                R.id.studentNavHome, R.id.studentNavCourses, R.id.studentNavMe);
+                R.id.studentNavHome, R.id.studentNavCourses, R.id.studentNavHistory, R.id.studentNavMe);
         chrome();
         clearContent();
         if (form == PASSWORD_FORM || form == NO_FORM && page == ME) {
@@ -244,9 +254,16 @@ public class StudentSelfActivity extends AppCompatActivity {
             if (page == HOME) {
                 body.items = new ArrayList<>(catalog.values());
                 body.total = body.items.size();
+                StudentSelfCache.saveCourses(this, session.studentId, body);
+                NextClassWidget.studentSignedIn(this, session.studentId);
                 home(body, generation);
                 scheduleHomeRefresh();
             } else {
+                StudentSelfApi.CoursePage cachedAll = new StudentSelfApi.CoursePage();
+                cachedAll.items = new ArrayList<>(catalog.values());
+                cachedAll.total = cachedAll.items.size();
+                cachedAll.has_more = false;
+                StudentSelfCache.saveCourses(this, session.studentId, cachedAll);
                 if (coursesOffset > offset) coursesOffset = 0;
                 courses(visible, generation);
             }
@@ -323,29 +340,90 @@ public class StudentSelfActivity extends AppCompatActivity {
         LinearLayout recent = home.findViewById(R.id.studentHomeRecent);
         extra(api.summary(), generation, summary -> {
             validateSummary(summary);
-            long total = 0;
-            for (StudentSelfApi.CourseSummary item : summary.items) total += item.present_count;
-            if (summary.items.isEmpty()) {
-                FeatureUi.text(recent, "Chưa có thống kê chuyên cần.");
-            } else {
-                set(home, R.id.studentHomePresent, String.valueOf(total));
+            StudentSelfCache.saveSummary(this, session.studentId, summary);
+            applyHomeSummary(home, recent, summary);
+        }, () -> {
+            StudentSelfApi.Summary cached = StudentSelfCache.loadSummary(this, session.studentId);
+            if (cached != null) {
+                try {
+                    validateSummary(cached);
+                    applyHomeSummary(home, recent, cached);
+                    return;
+                } catch (RuntimeException ignored) { }
             }
-        }, () -> retryRow(recent, "Chưa tải được thống kê chuyên cần"));
+            retryRow(recent, "Chưa tải được thống kê chuyên cần");
+        });
         extra(api.history(0, null), generation, history -> {
             if (history.items == null) throw new IllegalStateException();
-            if (history.items.isEmpty()) {
-                FeatureUi.text(recent, getString(R.string.self_empty_history));
-                return;
+            StudentSelfCache.saveHistory(this, session.studentId, history);
+            applyHomeHistory(home, recent, history);
+        }, () -> {
+            StudentSelfApi.HistoryPage cached = StudentSelfCache.loadHistory(this, session.studentId);
+            if (cached != null && cached.items != null) {
+                try {
+                    applyHomeHistory(home, recent, cached);
+                    return;
+                } catch (RuntimeException ignored) { }
             }
-            int shown = 0;
-            for (StudentSelfApi.History item : history.items) {
-                if (item == null) continue;
-                checkin(recent, item, false);
-                if (++shown == 3) break;
+            retryRow(recent, "Chưa tải được lịch sử điểm danh");
+        });
+    }
+
+    private void applyHomeSummary(View home, LinearLayout recent, StudentSelfApi.Summary summary) {
+        long total = 0;
+        for (StudentSelfApi.CourseSummary item : summary.items) {
+            total += item.present_count;
+            if (item.absence_rate != null) {
+                int pct = (int) Math.round(item.absence_rate <= 1.0 ? item.absence_rate * 100.0 : item.absence_rate);
+                if (pct >= AttendanceSummary.WARNING_PERCENT) {
+                    AppSystemNotifier.showStudentAbsenceWarning(this, item.subject_id, item.subject_name, pct);
+                }
             }
-            if (shown == 0) throw new IllegalStateException();
-            home.findViewById(R.id.studentHomeRecentTitle).setVisibility(View.VISIBLE);
-        }, () -> retryRow(recent, "Chưa tải được lịch sử điểm danh"));
+        }
+        if (summary.items.isEmpty()) {
+            FeatureUi.text(recent, "Chưa có thống kê chuyên cần.");
+        } else {
+            set(home, R.id.studentHomePresent, String.valueOf(total));
+        }
+    }
+
+    private void applyHomeHistory(View home, LinearLayout recent, StudentSelfApi.HistoryPage history) {
+        if (history.items.isEmpty()) {
+            FeatureUi.text(recent, getString(R.string.self_empty_history));
+            return;
+        }
+        int shown = 0;
+        for (StudentSelfApi.History item : history.items) {
+            if (item == null) continue;
+            checkin(recent, item, false);
+            if (++shown == 3) break;
+        }
+        if (shown == 0) throw new IllegalStateException();
+        home.findViewById(R.id.studentHomeRecentTitle).setVisibility(View.VISIBLE);
+    }
+
+    private boolean showOfflineFallbackIfAvailable(int generation) {
+        if (form != NO_FORM || (page != HOME && page != COURSES)) return false;
+        StudentSelfApi.CoursePage cached = StudentSelfCache.loadCourses(this, session.studentId);
+        if (cached == null || cached.items == null) return false;
+        catalog.clear();
+        for (StudentSelfApi.Course item : cached.items) {
+            if (item != null && !blank(item.subject_id)) {
+                catalog.put(item.subject_id, item);
+            }
+        }
+        String at = StudentSelfCache.savedAtLabel(this, session.studentId);
+        String label = at.isEmpty()
+                ? "Đang xem bản lưu offline • Bấm để thử tải lại"
+                : "Đang xem bản lưu offline (cập nhật lúc " + at + ") • Bấm để tải lại";
+        row(content, R.drawable.ic_warning_note, "Chế độ ngoại tuyến", label, this::load);
+        if (page == HOME) {
+            home(cached, generation);
+            scheduleHomeRefresh();
+        } else {
+            courses(cached, generation);
+        }
+        return true;
     }
 
     private void validateSummary(StudentSelfApi.Summary summary) {
@@ -1059,7 +1137,9 @@ public class StudentSelfActivity extends AppCompatActivity {
             @Override public void onFailure(@NonNull Call<T> request, @NonNull Throwable ignored) {
                 if (!currentRequest(generation)) return;
                 loading.setVisibility(View.GONE);
-                error();
+                if (!showOfflineFallbackIfAvailable(generation)) {
+                    error();
+                }
             }
         });
     }
@@ -1243,6 +1323,8 @@ public class StudentSelfActivity extends AppCompatActivity {
                 new AppNotificationStore.NotificationItem(key, AppNotificationStore.TYPE_FACE_STATUS,
                         title, body, null, System.currentTimeMillis(), false))) {
             updateStudentNotificationBadge();
+        AppSystemNotifier.requestPermissionIfNeeded(this);
+        NotificationPollWorker.schedule(this);
             AppNotice.makeText(this, title + " — " + body, Toast.LENGTH_LONG).show();
         }
     }

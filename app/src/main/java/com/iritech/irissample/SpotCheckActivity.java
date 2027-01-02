@@ -68,6 +68,8 @@ public final class SpotCheckActivity extends AppCompatActivity {
         draw.setId(R.id.btnSpotDraw);
         FeatureUi.primary(draw);
         draw.setOnClickListener(v -> askSize());
+        Button anomalyBtn = FeatureUi.button(content, "Xem báo cáo bất thường");
+        anomalyBtn.setOnClickListener(v -> startActivity(AnomalyReportActivity.intent(this, subjectId)));
     }
 
     private void row(SpotCheckStore.Item item) {

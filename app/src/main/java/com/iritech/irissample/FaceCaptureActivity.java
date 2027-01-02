@@ -1108,6 +1108,11 @@ public class FaceCaptureActivity extends AppCompatActivity
 
             @Override public void onLivenessFailed(String reason) {
                 final long failedSession = recognitionGate.session();
+                String anomalySubject = getIntent().getStringExtra("subject_id");
+                String anomalyType = (reason != null && reason.toLowerCase(java.util.Locale.ROOT).contains("giả"))
+                        ? AnomalyLogStore.TYPE_SPOOF_DETECTED
+                        : AnomalyLogStore.TYPE_LIVENESS_FAIL;
+                AnomalyLogStore.record(FaceCaptureActivity.this, anomalySubject, entityId, anomalyType, reason);
                 stopTimeout();
                 stopContinuousColorFlash();
                 isSafeToCapture = false;

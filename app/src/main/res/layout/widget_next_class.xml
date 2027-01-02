@@ -45,4 +45,18 @@
         android:textColor="#FFFFFF"
         android:textSize="12sp"
         android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widgetAction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="2dp"
+        android:textColor="#D9FFF7"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

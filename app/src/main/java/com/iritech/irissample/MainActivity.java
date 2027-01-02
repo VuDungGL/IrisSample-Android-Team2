@@ -206,6 +206,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.openSchedule).setOnClickListener(v -> openMenuActivity(SmartScheduleActivity.intent(this)));
         findViewById(R.id.openGuide).setOnClickListener(v -> RoleGuide.show(this, currentUserRole, () -> offerTour(true)));
         findViewById(R.id.openSyncCenter).setOnClickListener(v -> openMenuActivity(SyncCenterActivity.intent(this)));
+        AppSystemNotifier.requestPermissionIfNeeded(this);
+        NotificationPollWorker.schedule(this);
 
 
         dashboard = new androidx.lifecycle.ViewModelProvider(this).get(DashboardViewModel.class);

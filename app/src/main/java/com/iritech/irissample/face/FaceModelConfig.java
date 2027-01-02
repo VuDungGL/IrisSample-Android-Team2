@@ -54,7 +54,10 @@ public final class FaceModelConfig {
     public static Face512EmbeddingExtractor createActiveExtractor(Context context)
             throws IOException, OrtException {
         if (isR50Active(context)) {
-            return new R50EmbeddingHelper(context.getApplicationContext());
+            if (R50ModelDownloader.isModelAvailable(context)) {
+                return new R50EmbeddingHelper(context.getApplicationContext());
+            }
+            return new Mbf512EmbeddingHelper(context.getApplicationContext());
         }
         return new Mbf512EmbeddingHelper(context.getApplicationContext());
     }

@@ -31,6 +31,7 @@ final class SubjectCsvParser {
     static Result parse(BufferedReader reader) throws IOException {
         StudentCsvParser.BoundedLines lines = new StudentCsvParser.BoundedLines(reader);
         String header = lines.readLine(1);
+        StudentCsvReader.requireUncorrupted(header);
         if (header == null) throw new IllegalArgumentException(INVALID_HEADER);
         if (header.startsWith("\uFEFF")) header = header.substring(1);
         List<String> columns;
@@ -50,6 +51,7 @@ final class SubjectCsvParser {
         while ((line = lines.readLine(number + 1)) != null) {
             number++;
             if (line.trim().isEmpty()) continue;
+            StudentCsvReader.requireUncorrupted(line);
             List<String> cells;
             try { cells = StudentCsvParser.fields(line); }
             catch (IllegalArgumentException malformed) { result.error(number, "CSV sai định dạng"); continue; }

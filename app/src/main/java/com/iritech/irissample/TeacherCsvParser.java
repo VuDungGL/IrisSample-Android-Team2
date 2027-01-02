@@ -45,6 +45,7 @@ final class TeacherCsvParser {
     static Result parse(BufferedReader reader) throws IOException {
         StudentCsvParser.BoundedLines lines = new StudentCsvParser.BoundedLines(reader);
         String header = lines.readLine(1);
+        StudentCsvReader.requireUncorrupted(header);
         if (!isHeader(header)) throw new IllegalArgumentException(INVALID_HEADER);
         if (header.startsWith("\uFEFF")) header = header.substring(1);
         int columns = StudentCsvParser.fields(header).size();
@@ -55,6 +56,7 @@ final class TeacherCsvParser {
         while ((line = lines.readLine(lineNumber + 1)) != null) {
             lineNumber++;
             if (line.trim().isEmpty()) continue;
+            StudentCsvReader.requireUncorrupted(line);
             List<String> cells;
             try { cells = StudentCsvParser.fields(line); }
             catch (IllegalArgumentException malformed) {

@@ -67,7 +67,7 @@ public class SubjectValidationTest {
     public void testValidTimeSlot() {
         assertTrue(SubjectValidator.isValidTimeSlot("Thứ 2 - 07:00 đến 09:00"));
         assertTrue(SubjectValidator.isValidTimeSlot("Chủ nhật - 18:00 đến 20:00"));
-        assertTrue(SubjectValidator.isValidTimeSlot("Thứ 2 - 23:50 đến 00:30"));
+        assertFalse(SubjectValidator.isValidTimeSlot("Thứ 2 - 23:50 đến 00:30")); // Ca qua đêm
         assertTrue(SubjectValidator.isValidTimeSlot("Thứ 2, Thứ 4 - 7:30 đến 9:00"));
         assertTrue(SubjectValidator.isValidTimeSlot("Thứ 2, Thứ 6 - 7:00 đến 9:15"));
         assertTrue(SubjectValidator.isValidTimeSlot("")); // Rỗng là hợp lệ (tùy chọn)

@@ -416,11 +416,11 @@ public class IrisDesignRobolectricTest {
         int day = vietnam(time).get(Calendar.DAY_OF_WEEK);
         return day == Calendar.SUNDAY ? "Chủ nhật" : "Thứ " + day;
     }
-    /** Từ một giờ trước đến một giờ sau; đầu ngày thì bắt đầu lúc 00:00, cuối ngày thì là ca qua đêm. */
+    /** Từ một giờ trước đến một giờ sau; đầu ngày thì bắt đầu lúc 00:00, cuối ngày thì kết thúc lúc 23:44. */
     private String slotAroundNow() {
         Calendar calendar = vietnam(now);
         int minute = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
-        int start = Math.max(0, minute - 60), end = (minute + 60) % 1440;
+        int start = Math.max(0, minute - 60), end = Math.min(minute + 60, AttendanceTimeUtils.LAST_END_MINUTE);
         return String.format(Locale.ROOT, "%s - %02d:%02d đến %02d:%02d", weekday(now),
                 start / 60, start % 60, end / 60, end % 60);
     }

@@ -40,7 +40,7 @@ public final class AppNotificationStore {
 
         public NotificationItem(String eventId, String type, String title, String body,
                                 String subjectId, long createdAtMs, boolean read) {
-            this.eventId = eventId == null ? "" : eventId;
+            this.eventId = normalizeEventId(eventId);
             this.type = type == null ? "" : type;
             this.title = title == null ? "" : title;
             this.body = body == null ? "" : body;
@@ -67,7 +67,7 @@ public final class AppNotificationStore {
 
         static NotificationItem fromJson(JSONObject obj) {
             if (obj == null) return null;
-            String eventId = obj.optString("event_id", "").trim();
+            String eventId = normalizeEventId(obj.optString("event_id", ""));
             if (eventId.isEmpty()) return null;
             String subjectId = obj.isNull("subject_id") ? null : obj.optString("subject_id", null);
             return new NotificationItem(
@@ -82,6 +82,10 @@ public final class AppNotificationStore {
     }
 
     private AppNotificationStore() {}
+
+    private static String normalizeEventId(String eventId) {
+        return eventId == null ? "" : eventId.trim();
+    }
 
     public static String recipientKey(String role, String accountId, String serverUrl) {
         String r = role == null ? "" : role.trim().toUpperCase(Locale.ROOT);
@@ -128,15 +132,16 @@ public final class AppNotificationStore {
     }
 
     public static synchronized boolean markRead(Context context, String recipientKey, String eventId) {
+        String normalizedId = normalizeEventId(eventId);
         if (context == null || recipientKey == null || recipientKey.isEmpty()
-                || eventId == null || eventId.isEmpty()) {
+                || normalizedId.isEmpty()) {
             return false;
         }
         List<NotificationItem> list = load(context, recipientKey);
         boolean changed = false;
         for (int i = 0; i < list.size(); i++) {
             NotificationItem item = list.get(i);
-            if (eventId.equals(item.eventId) && !item.read) {
+            if (normalizedId.equals(item.eventId) && !item.read) {
                 list.set(i, item.withRead(true));
                 changed = true;
             }

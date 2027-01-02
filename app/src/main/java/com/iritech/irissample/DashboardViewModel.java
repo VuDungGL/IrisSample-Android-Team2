@@ -44,6 +44,42 @@ public final class DashboardViewModel extends ViewModel {
         });
     }
 
+    // Only the local counts change at timetable boundaries. Do not poll the server here.
+    private final Runnable minuteTick = new Runnable() {
+        @Override public void run() {
+            startClock();
+            DashboardRepository.Snapshot snapshot = state.getValue();
+            if (closed || running) return;
+            if (snapshot == null) {
+                refresh();
+                return;
+            }
+            worker.execute(() -> {
+                CurrentClasses updated;
+                try { updated = repository.currentClasses(); }
+                catch (Exception unavailable) { updated = null; }
+                CurrentClasses result = updated;
+                main.post(() -> {
+                    if (closed || state.getValue() != snapshot) return;
+                    if (result == null || !repository.canPublish(snapshot)) {
+                        state.setValue(null);
+                    } else if (!result.ids.equals(snapshot.current.ids)
+                            || !result.students.equals(snapshot.current.students)) {
+                        snapshot.current = result;
+                        state.setValue(snapshot);
+                    }
+                });
+            });
+        }
+    };
+
+    void startClock() {
+        stopClock();
+        if (!closed) main.postDelayed(minuteTick, 60000L - System.currentTimeMillis() % 60000L);
+    }
+
+    void stopClock() { main.removeCallbacks(minuteTick); }
+
     @Override protected void onCleared() {
         closed = true;
         worker.shutdown();

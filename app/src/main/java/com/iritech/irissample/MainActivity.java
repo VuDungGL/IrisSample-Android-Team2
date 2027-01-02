@@ -214,7 +214,8 @@ public class MainActivity extends AppCompatActivity {
             TextView stats = findViewById(R.id.dashboardSummary);
             stats.setVisibility(snapshot == null ? View.GONE : View.VISIBLE);
             if (snapshot != null) {
-                String text = snapshot.subjects + " môn đang diễn ra · " + snapshot.students + " SV đang học"
+                String text = snapshot.current.ids.size() + " môn đang diễn ra · "
+                        + snapshot.current.students.size() + " SV đang học (đã điểm danh trong ca)"
                         + (snapshot.global ? " / " + snapshot.totalStudents + " SV toàn trường" : "");
                 if (snapshot.online) {
                     text += "\nDữ liệu trên máy · " + (snapshot.lastSync <= 0 ? "Chưa đồng bộ"
@@ -500,6 +501,7 @@ public class MainActivity extends AppCompatActivity {
         getIntent().putExtra("USER_ROLE", currentUserRole);
         if (!java.util.Objects.equals(previousRole, currentUserRole)) invalidateOptionsMenu();
         if (dashboard != null) dashboard.refresh();
+        if (dashboard != null) dashboard.startClock();
         if (schedulePanel != null) schedulePanel.start();
         SmartScheduleReminders.refresh(this);
         NextClassWidget.signedIn(this, currentUserEmail);
@@ -522,6 +524,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         stopRealtimeNotificationPolling();
+        if (dashboard != null) dashboard.stopClock();
         if (schedulePanel != null) schedulePanel.stop();
         if (menuActionState == MenuActionState.NAVIGATING) {
             navigationDepartureObserved = true;

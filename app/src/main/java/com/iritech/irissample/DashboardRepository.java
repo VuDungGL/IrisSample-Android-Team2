@@ -8,6 +8,7 @@ import android.os.Bundle;
 final class DashboardRepository {
     static final class Snapshot {
         final long subjects, students, instructors;
+        CurrentClasses current;
         final boolean global;
         DashboardSessionSummary sessions;
         boolean online;
@@ -77,7 +78,15 @@ final class DashboardRepository {
             catch (Exception unavailable) { snapshot.sessions = null; }
         }
         if (!canPublish(snapshot)) throw new SecurityException();
+        snapshot.current = currentClasses();
         return snapshot;
+    }
+
+    CurrentClasses currentClasses() {
+        synchronized (DatabaseWriteLock.class) {
+            if (!authorized()) throw new SecurityException();
+            return CurrentClasses.load(DatabaseHelper.getInstance(context), System.currentTimeMillis());
+        }
     }
 
     private interface Api {

@@ -70,9 +70,23 @@ public class QrScanActivity extends AppCompatActivity {
             return false;
         }
 
+        // optInt có thể cắt phần lẻ hoặc làm tràn số khi đọc thời hạn vé.
+        private static int ticketSeconds(Object value) {
+            if (!(value instanceof Integer || value instanceof Long || value instanceof String)) return 0;
+            String digits = value.toString();
+            int seconds = 0;
+            for (int i = 0; i < digits.length(); i++) {
+                char digit = digits.charAt(i);
+                if (digit < '0' || digit > '9') return 0;
+                seconds = seconds * 10 + (digit - '0');
+                if (seconds > 120) return 0;
+            }
+            return seconds;
+        }
+
         void scanned(JSONObject data) {
-            int seconds = data.optInt("ticket_seconds");
-            if (missing(data, "subject_id", "subject_name", "ticket") || seconds <= 0 || seconds > 120
+            int seconds = ticketSeconds(data.opt("ticket_seconds"));
+            if (missing(data, "subject_id", "subject_name", "ticket") || seconds == 0
                     || !(data.opt("already_checked_in") instanceof Boolean)) {
                 fail(QrApi.message("INVALID_RESPONSE", -1), false);
                 return;

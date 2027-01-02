@@ -144,7 +144,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
                 subjectId, dateFormat.format(now).replace("-", ""), now);
         String date = AttendanceRecorder.storageDay(slot);
         String time = timeFormat.format(now);
-        String uuid = AttendanceRecorder.checkinUuid(studentId, subjectId, slot);
+        String uuid = AttendanceRecorder.checkinUuid(DatabaseHelper.getInstance(getApplication()).getReadableDatabase(),
+                studentId, subjectId, slot);
         if (!isUploading()) requestedStudent = studentId;
         this.<CheckinFaceResponse>submit(photo, true,
                 (repository, callback) -> repository.checkinFaceOnline(

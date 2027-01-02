@@ -169,6 +169,11 @@ public class StudentListActivity extends AppCompatActivity {
         public void onStudentSelected(String studentId) {
             selectedStudentId = studentId;
         }
+
+        @Override
+        public void onCancelCheckin(String studentId) {
+            confirmCancelCheckin(studentId);
+        }
     };
 
     private void setUpCourseScreen() {
@@ -1015,6 +1020,8 @@ public class StudentListActivity extends AppCompatActivity {
             changed = adapter.updateData(names, ids, subjects, photos, counts, countsInOwnScope);
         }
         adapter.setNotes(attendanceNotes());
+        adapter.setCheckedIn(!isAllStudentsMode && AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)
+                ? attended : java.util.Collections.<String>emptySet());
         findViewById(R.id.layoutStudentPager).setVisibility(pages > 1 ? View.VISIBLE : View.GONE);
         btnPreviousStudentPage.setEnabled(studentPage > 0);
         btnNextStudentPage.setEnabled(studentPage < pages - 1);
@@ -1028,6 +1035,46 @@ public class StudentListActivity extends AppCompatActivity {
             listViewStudents.setSelectionFromTop(0, listViewStudents.getPaddingTop());
         } else if (changed && anchor != null && ids.contains(anchor)) {
             listViewStudents.setSelectionFromTop(ids.indexOf(anchor), top);
+        }
+    }
+
+    private void confirmCancelCheckin(String studentId) {
+        final String subjectId = currentSubjectId;
+        if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, subjectId)) return;
+        int index = studentIds.indexOf(studentId);
+        String name = index < 0 ? studentId : studentList.get(index);
+        new AlertDialog.Builder(this)
+                .setTitle("Hủy lượt điểm danh của " + name + "?")
+                .setMessage("Dùng khi máy nhận nhầm người. Sinh viên trở lại trạng thái chưa điểm danh và có thể điểm danh lại."
+                        + (syncPrefs.isServerMode() ? " Thay đổi được gửi lên máy chủ khi có mạng." : ""))
+                .setPositiveButton("Hủy lượt", (dialog, which) -> attendanceWorker.execute(() -> {
+                    String message;
+                    boolean cancelled = false;
+                    try {
+                        cancelled = AttendanceRecorder.cancel(this, studentId, subjectId);
+                        message = cancelled ? "Đã hủy lượt điểm danh của " + name
+                                : "Sinh viên không còn lượt điểm danh trong ca này";
+                    } catch (RuntimeException failure) {
+                        message = UserErrorMessages.from(failure, "Không thể hủy lượt điểm danh");
+                    }
+                    if (cancelled) scheduleSync();
+                    final String notice = message;
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || isFinishing()) return;
+                        AppNotice.makeText(this, notice, Toast.LENGTH_LONG).show();
+                        reloadStudents(currentSubjectId);
+                    });
+                }))
+                .setNegativeButton("Giữ lại", null)
+                .show();
+    }
+
+    /** Dữ liệu đã lưu trong máy; nếu chưa xếp lịch được thì màn hình và lần mở app sau vẫn gửi hàng chờ. */
+    private void scheduleSync() {
+        try {
+            com.iritech.irissample.sync.worker.SyncWorkScheduler.triggerSyncIfServerMode(this);
+        } catch (RuntimeException notScheduled) {
+            android.util.Log.w("StudentListActivity", "Could not schedule attendance sync");
         }
     }
 
@@ -1072,13 +1119,7 @@ public class StudentListActivity extends AppCompatActivity {
         attendanceWorker.execute(() -> {
             try {
                 AttendanceRecorder.Receipt receipt = AttendanceRecorder.recordReceipt(this, studentId, subjectId);
-                if (receipt != null) {
-                    try { com.iritech.irissample.sync.worker.SyncWorkScheduler.triggerSyncIfServerMode(this); }
-                    catch (RuntimeException notScheduled) {
-                        // Lượt đã lưu; màn hình và lần mở app sau vẫn gửi hàng chờ.
-                        android.util.Log.w("StudentListActivity", "Could not schedule sync after check-in");
-                    }
-                }
+                if (receipt != null) scheduleSync();
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     if (receipt != null) {

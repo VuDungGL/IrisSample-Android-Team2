@@ -37,6 +37,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -547,6 +548,90 @@ public class ServerFaceRequestRobolectricTest {
         }
     }
 
+    @Test public void cancelledCheckinLeavesOnlyAnAuthorizedDeleteAndCanBeTakenAgain() throws Exception {
+        try (ActivityController<StudentListActivity> controller = attendanceController()) {
+            StudentListActivity screen = controller.get();
+            DatabaseHelper db = screen.dbHelper;
+            addFaceTemplate(db);
+            StudentListTestAwait.loaded(screen);
+            assertFalse(rowMenu(screen).contains("Hủy lượt điểm danh"));
+            startTemporaryCapture(screen);
+            finishLocalCapture(screen, true);
+            String first = onlyCheckinUuid(db);
+            StudentListTestAwait.loaded(screen);
+            idle();
+
+            List<String> menu = rowMenu(screen);
+            assertEquals("Hủy lượt điểm danh", menu.get(menu.size() - 1));
+            clickLastMenuItem();
+            AlertDialog confirm = assertOffer("Hủy lượt điểm danh của Sinh viên có sẵn?");
+            confirm.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            idle();
+            assertEquals(first, onlyCheckinUuid(db));
+
+            rowMenu(screen);
+            clickLastMenuItem();
+            assertOffer("Hủy lượt điểm danh của Sinh viên có sẵn?").getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            idle();
+            awaitAttendanceWorker(screen);
+            assertEquals(0, countRows(db, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+
+            com.iritech.irissample.sync.data.SQLiteSyncRepository queue =
+                    new com.iritech.irissample.sync.data.SQLiteSyncRepository(app);
+            List<com.iritech.irissample.sync.model.SyncChange> sent = new java.util.ArrayList<>();
+            for (com.iritech.irissample.sync.model.SyncChange change : queue.getPendingChanges(100))
+                if ("checkin_history".equals(change.getTableName())) sent.add(change);
+            assertEquals("lượt chưa gửi không được để lại dòng lỗi", 0, queue.getFailedCount());
+            assertEquals(1, sent.size());
+            assertEquals("DELETE", sent.get(0).getOperation());
+            assertEquals(first, sent.get(0).getUuid());
+            assertEquals(SUBJECT, sent.get(0).getPayload().get("subject_id").getAsString());
+
+            assertFalse(AttendanceRecorder.cancel(app, STUDENT, SUBJECT));
+            request.checkIn(STUDENT, SUBJECT, newPhoto());
+            assertNotEquals("máy chủ từ chối mã đã hủy", first, repository.uuid);
+            String retry = repository.uuid;
+            repository.checkin.onError(null, "NETWORK_ERROR");
+            idle();
+            request.checkIn(STUDENT, SUBJECT, newPhoto());
+            assertEquals(retry, repository.uuid);
+
+            AccessPolicy.signOut();
+            assertThrows(SecurityException.class, () -> AttendanceRecorder.cancel(app, STUDENT, SUBJECT));
+        }
+    }
+
+    private static List<String> rowMenu(StudentListActivity screen) {
+        screen.adapter.getView(0, null, screen.listViewStudents).findViewById(R.id.btnRowMore).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        android.widget.ListAdapter items =
+                ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getListView().getAdapter();
+        List<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < items.getCount(); i++) labels.add(items.getItem(i).toString());
+        return labels;
+    }
+
+    private static void clickLastMenuItem() {
+        android.widget.ListView list = ((androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog()).getListView();
+        shadowOf(list).performItemClick(list.getAdapter().getCount() - 1);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private static String onlyCheckinUuid(DatabaseHelper db) {
+        try (Cursor row = db.getReadableDatabase().rawQuery("SELECT uuid FROM checkin_history", null)) {
+            assertEquals(1, row.getCount());
+            assertTrue(row.moveToFirst());
+            return row.getString(0);
+        }
+    }
+
+    private static void awaitAttendanceWorker(StudentListActivity screen) throws Exception {
+        Field worker = StudentListActivity.class.getDeclaredField("attendanceWorker");
+        worker.setAccessible(true);
+        ((ExecutorService) worker.get(screen)).submit(() -> {}).get(30, TimeUnit.SECONDS);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
     private void startTemporaryCapture(StudentListActivity screen) throws Exception {
         request.checkIn(STUDENT, SUBJECT, newPhoto());
         repository.checkin.onError(null, "NETWORK_ERROR");
@@ -560,10 +645,7 @@ public class ServerFaceRequestRobolectricTest {
         screen.onActivityResult(1002, android.app.Activity.RESULT_OK, new Intent()
                 .putExtra(FaceCaptureActivity.EXTRA_STUDENT_ID, STUDENT)
                 .putExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, matched));
-        Field worker = StudentListActivity.class.getDeclaredField("attendanceWorker");
-        worker.setAccessible(true);
-        ((ExecutorService) worker.get(screen)).submit(() -> {}).get(30, TimeUnit.SECONDS);
-        idle();
+        awaitAttendanceWorker(screen);
     }
 
     private static void enterPassword(AlertDialog dialog, String value) throws Exception {
@@ -599,6 +681,7 @@ public class ServerFaceRequestRobolectricTest {
     }
 
     private ActivityController<StudentListActivity> attendanceController() {
+        prefs.setServerAccountId("qa-server-admin");
         DatabaseHelper db = signedInDatabase();
         ContentValues enrollment = new ContentValues();
         enrollment.put(DatabaseHelper.COL_STUDENT_ID, STUDENT);

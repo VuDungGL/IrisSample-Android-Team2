@@ -27,6 +27,7 @@ public class StudentAdapter extends BaseAdapter {
     /** Inside one course each row keeps a single menu instead of three buttons. */
     boolean compactRows;
     private final java.util.HashSet<String> batchSelected = new java.util.HashSet<>();
+    private final java.util.HashSet<String> checkedIn = new java.util.HashSet<>();
     private OnBatchSelectionListener batchListener;
     private OnStudentActionListener listener;
 
@@ -45,6 +46,7 @@ public class StudentAdapter extends BaseAdapter {
         void onEditClick(String studentId);
         void onDeleteClick(String studentId); // Thêm hàm này để đồng bộ với StudentListActivity
         void onStudentSelected(String studentId);
+        default void onCancelCheckin(String studentId) { }
     }
 
     interface OnBatchSelectionListener {
@@ -111,6 +113,12 @@ public class StudentAdapter extends BaseAdapter {
         notes.clear();
         notes.putAll(values);
         notifyDataSetChanged();
+    }
+
+    /** Sinh viên đã điểm danh trong ca này: menu của dòng có thêm mục hủy lượt. */
+    void setCheckedIn(java.util.Set<String> ids) {
+        checkedIn.clear();
+        checkedIn.addAll(ids);
     }
 
     String getStudentId(int position) { return studentIds.get(position); }
@@ -273,18 +281,23 @@ public class StudentAdapter extends BaseAdapter {
         convertView.findViewById(R.id.tvStudentIrisStatus).setVisibility(android.view.View.GONE);
         View more = convertView.findViewById(R.id.btnRowMore);
         more.setVisibility(compactRows ? View.VISIBLE : View.GONE);
-        more.setOnClickListener(v -> showRowMenu(studentName, holder));
+        more.setOnClickListener(v -> showRowMenu(studentName, studentId, holder));
 
         return convertView;
     }
 
-    private void showRowMenu(String studentName, ViewHolder holder) {
+    private void showRowMenu(String studentName, String studentId, ViewHolder holder) {
         View[] actions = {holder.btnDetail, holder.btnEdit, holder.btnDelete};
-        CharSequence[] labels = {context.getString(R.string.student_detail_open),
-                holder.btnEdit.getContentDescription(), holder.btnDelete.getContentDescription()};
+        java.util.List<CharSequence> labels = new ArrayList<>(java.util.Arrays.asList(
+                context.getString(R.string.student_detail_open),
+                holder.btnEdit.getContentDescription(), holder.btnDelete.getContentDescription()));
+        if (listener != null && checkedIn.contains(studentId)) labels.add("Hủy lượt điểm danh");
         new androidx.appcompat.app.AlertDialog.Builder(context)
                 .setTitle(studentName)
-                .setItems(labels, (dialog, which) -> actions[which].performClick())
+                .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
+                    if (which < actions.length) actions[which].performClick();
+                    else listener.onCancelCheckin(studentId);
+                })
                 .show();
     }
 

@@ -27,6 +27,7 @@ final class AuditLabels {
             case "STUDENT_DISABLE": return "Ngừng sinh viên";
             case "STUDENT_UNENROLL": return "Xóa sinh viên khỏi môn";
             case "LEGACY_ATTENDANCE_RECORD": return "Điểm danh";
+            case "ATTENDANCE_CANCEL": return "Hủy lượt điểm danh";
             case "ADMIN_CREATE": return "Thêm giảng viên";
             case "ADMIN_UPDATE": return "Sửa giảng viên";
             case "ADMIN_DELETE": return "Xóa giảng viên";

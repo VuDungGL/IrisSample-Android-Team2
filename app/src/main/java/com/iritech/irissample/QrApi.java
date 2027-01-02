@@ -177,7 +177,7 @@ final class QrApi {
         }
         ApiError.Parsed error = ApiError.parse(body);
         String code = com.iritech.irissample.network.ApiError.faceReason(error);
-        if (status == 503 && code.isEmpty()) code = "SERVICE_UNAVAILABLE";
+        if (status >= 500 && ApiError.faceHint(code) == null) code = "SERVICE_UNAVAILABLE";
         else if (status == 401 || (status == 403 && !"NOT_ENROLLED".equals(code))) code = "UNAUTHORIZED";
         else if (status == 429) code = "TOO_MANY_ATTEMPTS";
         else if (code.isEmpty()) code = "INVALID_RESPONSE";
@@ -198,6 +198,7 @@ final class QrApi {
             case "QR_INVALID": return "Mã không hợp lệ. Hãy quét mã điểm danh do giảng viên mở.";
             case "QR_EXPIRED": return "Mã đã hết hạn. Hãy quét mã mới trên màn hình giảng viên.";
             case "QR_CLOSED": return "Phiên điểm danh đã kết thúc. Hãy mở phiên mới nếu vẫn trong giờ học.";
+            case "SUBJECT_NOT_FOUND": return "Máy chủ chưa có môn học này. Hãy đồng bộ rồi mở lại mã QR.";
             case "NOT_ENROLLED": return "Bạn chưa có tên trong lớp. Hãy nhờ giảng viên kiểm tra danh sách.";
             case "NOT_CLASS_TIME": return "Ngoài giờ quét mã. Hãy kiểm tra lịch học và quét trong 15 phút đầu buổi học hoặc 15 phút sau khi tan.";
             case "FACE_NOT_REGISTERED": return "Bạn chưa đăng ký khuôn mặt. Hãy mở “Khuôn mặt điểm danh” trong mục Tôi để đăng ký.";

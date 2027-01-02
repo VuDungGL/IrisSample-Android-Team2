@@ -352,6 +352,92 @@ public class QrFlowRobolectricTest {
         assertEquals(0, scan.submissions);
     }
 
+    private Scan scanning() {
+        login("S1");
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.CAMERA);
+        controller = Robolectric.buildActivity(Scan.class, new Intent(context, Scan.class)
+                .putExtra(FaceCaptureActivity.EXTRA_QR_IDENTITY, StudentSession.current(context).qrIdentity)).create();
+        QrScanActivity.Flow flow = new ViewModelProvider(controller.get()).get(QrScanActivity.Flow.class);
+        flow.compatible = true; // không gọi mạng trong test
+        controller.start().resume();
+        return controller.get();
+    }
+
+    @Test public void foreignQrExplainsTheProblemAndKeepsScanning() {
+        Scan scan = scanning();
+        QrScanActivity.Flow flow = new ViewModelProvider(scan).get(QrScanActivity.Flow.class);
+        View screen = scan.findViewById(android.R.id.content);
+        assertNotNull(find(screen, "Đưa mã QR của giảng viên"));
+        assertFalse("camera phải đọc tiếp", scan.readCode("https://example.invalid/menu"));
+        assertEquals("SCAN", String.valueOf(flow.phase));
+        assertNull("không gửi mã lạ lên máy chủ", flow.request);
+        assertNotNull(find(screen, "không phải mã điểm danh"));
+        assertTrue(scan.readCode(CODE));
+        assertEquals("READING", String.valueOf(flow.phase));
+    }
+
+    @Test public void duplicateCheckinIsShownAsAlreadyDone() throws Exception {
+        Scan scan = scanned();
+        QrScanActivity.Flow flow = new ViewModelProvider(scan).get(QrScanActivity.Flow.class);
+        flow.scanned(parsed(200, SCAN.replace("\"already_checked_in\":false", "\"already_checked_in\":true")));
+        flow.changed.setValue(true);
+        View screen = scan.findViewById(android.R.id.content);
+        assertNotNull(find(screen, "Đã điểm danh trước đó"));
+        assertNull(find(screen, "Xác minh khuôn mặt"));
+    }
+
+    @Test public void lostNetworkWhileSendingKeepsTheTicket() throws Exception {
+        Scan scan = startCapture();
+        scan.onActivityResult(Scan.FACE, Activity.RESULT_OK, result(false));
+        QrScanActivity.Flow flow = new ViewModelProvider(scan).get(QrScanActivity.Flow.class);
+        flow.onResult(null, "NETWORK", -1);
+        assertNotNull(flow.ticket);
+        assertNotNull(find(scan.findViewById(android.R.id.content), "Xác minh khuôn mặt"));
+        flow.deadline = 0;
+        assertTrue(find(scan.findViewById(android.R.id.content), "Xác minh khuôn mặt").performClick());
+        assertNotNull("vé hết hạn vẫn phải quét lại", find(scan.findViewById(android.R.id.content), "Quét lại"));
+    }
+
+    @Test public void serverFailuresAndUnknownCourseAreNamed() {
+        assertError(502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE", -1);
+        assertError(500, "", "SERVICE_UNAVAILABLE", -1);
+        assertError(503, "{\"error\":{\"code\":\"QR_UNAVAILABLE\"}}", "SERVICE_UNAVAILABLE", -1);
+        assertError(503, "{\"error\":{\"code\":\"FACE_SERVICE_ERROR\"}}", "FACE_SERVICE_ERROR", -1);
+        error(404, "SUBJECT_NOT_FOUND", "đồng bộ");
+    }
+
+    private ActivityController<QrAttendanceActivity> lecturerScreen() {
+        AuthorizedTestSession.start(context);
+        DatabaseHelper db = DatabaseHelper.getInstance(context);
+        prefs.setServerMode(false);
+        assertTrue(db.createSubject("C1", "Cơ sở dữ liệu", null, db.getAdminIdByEmail(AccessPolicy.email()), null) > 0);
+        prefs.setServerMode(true);
+        prefs.setAuthToken("fixture");
+        db.getWritableDatabase().execSQL("INSERT INTO students(student_id,full_name,checkin_password) VALUES ('TEST_QR','QA','1234')");
+        db.getWritableDatabase().execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES ('TEST_QR','C1','Enrolled')");
+        return Robolectric.buildActivity(QrAttendanceActivity.class, QrAttendanceActivity.intent(context, "C1")).create();
+    }
+
+    @Test public void codeStaysVisibleWhileTheServerStillAcceptsIt() throws Exception {
+        ActivityController<QrAttendanceActivity> display = lecturerScreen();
+        QrAttendanceActivity lecturer = display.get();
+        View screen = lecturer.findViewById(android.R.id.content);
+        lecturer.render(parsed(201, QR.replace("\"refresh_in\":9", "\"refresh_in\":0")));
+        View code = screen.findViewWithTag("attendance-qr");
+        View card = (View) code.getParent();
+        assertEquals(1f, lecturer.getWindow().getAttributes().screenBrightness, 0f);
+        lecturer.load(); // đổi mã: máy chủ không trả lời (cổng 1)
+        assertEquals("không nháy khi đổi mã", View.VISIBLE, card.getVisibility());
+        waitFor(() -> find(screen, "Mất kết nối") != null);
+        assertEquals("rớt mạng chốc lát vẫn quét được", View.VISIBLE, card.getVisibility());
+        // Quá một chu kỳ nữa máy chủ từ chối mã cũ, nên phải ẩn.
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(16));
+        assertEquals(View.GONE, card.getVisibility());
+        assertEquals(android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
+                lecturer.getWindow().getAttributes().screenBrightness, 0f);
+        display.destroy();
+    }
+
     @Test public void studentCannotDisplayLecturerCode() {
         login("S1");
         assertFalse(QrAttendanceActivity.available(context, "C1"));
@@ -408,7 +494,68 @@ public class QrFlowRobolectricTest {
         assertTrue(find(screen, "Cơ sở dữ liệu").getMaxLines() >= 2);
         assertTrue(find(screen, "8/32 sinh viên đã điểm danh").getMaxLines() >= 2);
         assertDecodable(screen.findViewWithTag("attendance-qr"));
+        assertNull("Tên bạn còn thiếu chỉ hiện khi bấm xem", find(screen, "QA"));
+        // Máy chủ báo thiếu 24 nhưng máy này mới có 1 bạn: vẫn hiện tên và nói rõ đang cập nhật.
+        showMissing(lecturer, "Chưa điểm danh (24)");
+        assertNotNull(find(screen, "QA   TEST_QR"));
+        assertNull(find(screen, "Phạm Nhật Nam"));
+        assertNotNull(find(screen, "Đang cập nhật"));
+        lecturer.render(parsed(200, QR.replace("\"enrolled\":32", "\"enrolled\":9")));
+        waitFor(() -> find(screen, "QA   TEST_QR") != null && find(screen, "Đang cập nhật") == null);
+        save(lecturer, night, "qr-missing");
+        // Bạn vừa quét có trong "recent" phải biến mất ngay, không chờ đồng bộ.
+        lecturer.render(parsed(200, QR.replace("\"student_id\":\"S1\"", "\"student_id\":\"TEST_QR\"")));
+        waitFor(() -> find(screen, "QA   TEST_QR") == null);
+        lecturer.render(parsed(200, QR.replace("\"checked_in\":8", "\"checked_in\":32")));
+        assertNotNull(find(screen, "Cả lớp đã điểm danh."));
+        assertNotNull(find(screen, "Chưa điểm danh (0)"));
         display.destroy();
+    }
+
+    private interface Check { boolean ok(); }
+
+    private static void waitFor(Check check) throws Exception {
+        for (int i = 0; i < 200 && !check.ok(); i++) {
+            Thread.sleep(10);
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        }
+        assertTrue(check.ok());
+    }
+
+    private static void showMissing(Activity activity, String label) throws Exception {
+        View screen = activity.findViewById(android.R.id.content);
+        TextView chip = find(screen, label);
+        assertNotNull(chip);
+        assertTrue(chip.performClick());
+        waitFor(() -> find(screen, "QA   TEST_QR") != null);
+    }
+
+    @Test public void missingRosterExcludesCheckedInRemovedAndOtherClasses() {
+        prefs.setServerMode(false);
+        AuthorizedTestSession.start(context);
+        DatabaseHelper helper = DatabaseHelper.getInstance(context);
+        String owner = helper.getAdminIdByEmail(AccessPolicy.email());
+        assertTrue(helper.createSubject("C1", "Cơ sở dữ liệu", null, owner, null) > 0);
+        assertTrue(helper.createSubject("C2", "Mạng máy tính", null, owner, null) > 0);
+        android.database.sqlite.SQLiteDatabase db = helper.getWritableDatabase();
+        String[][] students = {{"S1", "Vũ An"}, {"S2", "Đỗ Bình"}, {"S3", "Bùi Cường"}, {"S4", "Lê Dung"},
+                {"S5", "Ngô Em"}, {"S6", "Hồ Phúc"}};
+        for (String[] student : students)
+            db.execSQL("INSERT INTO students(student_id,full_name,checkin_password) VALUES (?,?,'1234')", student);
+        for (String id : new String[]{"S1", "S2", "S3", "S4"})
+            db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES (?,'C1','Enrolled')", new Object[]{id});
+        db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES ('S5','C1','Dropped')");
+        db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES ('S6','C2','Enrolled')");
+        db.execSQL("UPDATE students SET deleted_at='2026-12-01' WHERE student_id='S4'");
+        String today = AttendanceExceptionRepository.today();
+        db.execSQL("INSERT INTO checkin_history(student_id,subject_id,checkin_date,checkin_time) VALUES ('S3','C1',?,'23:59')", new Object[]{today});
+        db.execSQL("INSERT INTO checkin_history(student_id,subject_id,checkin_date,checkin_time) VALUES ('S1','C1','2020-01-01','08:00')");
+
+        StringBuilder found = new StringBuilder();
+        for (AttendanceRoster.Student student : AttendanceRoster.missing(context, "C1")) found.append(student.id).append(' ');
+        assertEquals("S2 S1 ", found.toString());
+        AccessPolicy.clearSession(context);
+        assertThrows(SecurityException.class, () -> AttendanceRoster.missing(context, "C1"));
     }
 
     private static void assertDecodable(View qr) throws Exception {

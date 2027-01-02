@@ -275,6 +275,9 @@ public class SQLiteSyncRepository implements SyncRepository, AutoCloseable {
                             && "Enrolled".equals(payload.get("enrollment_status").getAsString())) {
                         payload.add("deleted_at", JsonNull.INSTANCE);
                     }
+                } else if ("checkin_history".equals(tableName) && payloadText != null && !payloadText.trim().isEmpty()) {
+                    // Who and which course: the server authorizes a cancelled check-in it never received by these.
+                    payload = new JsonParser().parse(payloadText).getAsJsonObject();
                 }
 
                 SyncChange change = new SyncChange(

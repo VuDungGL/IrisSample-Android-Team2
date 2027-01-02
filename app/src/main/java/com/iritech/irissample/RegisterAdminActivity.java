@@ -43,7 +43,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
     private com.google.android.material.textfield.TextInputLayout tilEmail;
     private com.google.android.material.textfield.TextInputLayout tilPassword;
     private com.google.android.material.textfield.TextInputLayout tilConfirmPassword;
-    private com.google.android.material.textfield.TextInputLayout tilFullName, tilPhone;
+    private com.google.android.material.textfield.TextInputLayout tilFullName, tilPhone, tilAdminCode;
     private Button buttonEnrollIris;
     private TextView textViewIrisStatus;
 
@@ -74,6 +74,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
         editTextPassword = findViewById(R.id.editTextPassword);
         editTextConfirmPassword = findViewById(R.id.editTextConfirmPassword);
         editTextFullName = findViewById(R.id.editTextFullName);
+        tilAdminCode = findViewById(R.id.tilAdminCode);
         editTextAdminCode = findViewById(R.id.editTextAdminCode); // Mã số giảng viên
         editTextDob = findViewById(R.id.editTextDob);
         editTextPhone = findViewById(R.id.editTextPhone);
@@ -117,12 +118,12 @@ public class RegisterAdminActivity extends AppCompatActivity {
             textViewTitle.setText("Đăng ký quản trị viên");
             textViewSubtitle.setText("Tạo tài khoản quản trị viên đầu tiên");
             buttonCancel.setVisibility(View.GONE); // Khong cho huy khi tao Super Admin
-            editTextAdminCode.setVisibility(View.GONE); // Super Admin không cần mã số
+            tilAdminCode.setVisibility(View.GONE); // Super Admin không cần mã số
         } else {
             // Da co Super Admin - dang tao Admin thuong
             textViewTitle.setText("Thêm giảng viên");
             textViewSubtitle.setText("Tạo tài khoản đăng nhập cho giảng viên");
-            editTextAdminCode.setVisibility(View.VISIBLE); // Hiển thị field mã số
+            tilAdminCode.setVisibility(View.VISIBLE); // Hiển thị field mã số
 
             // Lấy email Super Admin từ Intent (để xác thực khi tạo Admin mới)
             superAdminEmail = getIntent().getStringExtra("SUPER_ADMIN_EMAIL");
@@ -219,7 +220,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
         boolean vPass = FormValidator.required(tilPassword, editTextPassword, "Vui lòng nhập mật khẩu");
         boolean vConfirm = FormValidator.required(tilConfirmPassword, editTextConfirmPassword, "Vui lòng xác nhận mật khẩu");
         boolean vName = FormValidator.required(tilFullName, editTextFullName, "Vui lòng nhập họ và tên");
-        boolean vCode = isCreatingSuperAdmin || FormValidator.required(editTextAdminCode, "Vui lòng nhập mã số giảng viên");
+        boolean vCode = isCreatingSuperAdmin || FormValidator.required(tilAdminCode, editTextAdminCode, "Vui lòng nhập mã số giảng viên");
 
         if (!vEmail || !vPass || !vConfirm || !vName || !vCode) {
             if (!vEmail) {
@@ -257,7 +258,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
 
         // Validate mã số giảng viên (chỉ khi tạo Admin thường)
         if (!isCreatingSuperAdmin && !adminCode.matches("^GV\\d{9}$")) {
-            FormValidator.showError(editTextAdminCode, "Mã số giảng viên không đúng định dạng (VD: GV202612345)");
+            tilAdminCode.setError("Mã số giảng viên không đúng định dạng (VD: GV202612345)");
             editTextAdminCode.requestFocus();
             return;
         }
@@ -276,7 +277,7 @@ public class RegisterAdminActivity extends AppCompatActivity {
             return;
         }
         if (!isCreatingSuperAdmin && dbHelper.isAdminCodeExists(adminCode)) {
-            FormValidator.showError(editTextAdminCode, "Mã giảng viên đã tồn tại trong hệ thống");
+            tilAdminCode.setError("Mã giảng viên đã tồn tại trong hệ thống");
             editTextAdminCode.requestFocus();
             return;
         }

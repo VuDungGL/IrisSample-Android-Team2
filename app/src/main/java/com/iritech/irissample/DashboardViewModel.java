@@ -25,6 +25,10 @@ public final class DashboardViewModel extends ViewModel {
                 ExistingStudentEnrollmentRepository.identity(context));
     }
 
+    boolean canShow(DashboardRepository.Snapshot snapshot) {
+        return !closed && repository != null && repository.canPublish(snapshot);
+    }
+
     void refresh() {
         if (closed || repository == null) return;
         state.setValue(null);
@@ -63,8 +67,7 @@ public final class DashboardViewModel extends ViewModel {
                     if (closed || state.getValue() != snapshot) return;
                     if (result == null || !repository.canPublish(snapshot)) {
                         state.setValue(null);
-                    } else if (!result.ids.equals(snapshot.current.ids)
-                            || !result.students.equals(snapshot.current.students)) {
+                    } else {
                         snapshot.current = result;
                         state.setValue(snapshot);
                     }

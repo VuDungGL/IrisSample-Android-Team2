@@ -15,6 +15,7 @@ final class DashboardRepository {
         int totalStudents, missingCount, unassignedCount;
         long lastSync;
         /** Môn đang trong kì có sinh viên vắng quá mức / chưa có khuôn mặt, theo thứ tự tên môn. */
+        final java.util.List<Attention> nearLimit = new java.util.ArrayList<>();
         final java.util.List<Attention> absent = new java.util.ArrayList<>();
         final java.util.List<Attention> withoutFace = new java.util.ArrayList<>();
         /** Môn chưa nhập đủ ngày kì nên không được đếm: mã môn và tên môn. */
@@ -154,7 +155,10 @@ final class DashboardRepository {
                 for (String subject : current) {
                     if (!AccessPolicy.can(helper, AccessPolicy.Action.ATTENDANCE, subject)) continue;
                     String name = AttendanceSummary.subjectName(helper, subject);
-                    int over = AttendanceSummary.of(helper, subject).count(AttendanceSummary.Level.DANGER);
+                    AttendanceSummary summary = AttendanceSummary.of(helper, subject);
+                    int near = summary.count(AttendanceSummary.Level.WARNING);
+                    if (near > 0) result.nearLimit.add(new Attention(subject, name, near));
+                    int over = summary.count(AttendanceSummary.Level.DANGER);
                     if (over > 0) result.absent.add(new Attention(subject, name, over));
                     int count = 0;
                     try (Cursor rows = db.rawQuery("SELECT DISTINCT student_id FROM enrollments e WHERE subject_id=? "

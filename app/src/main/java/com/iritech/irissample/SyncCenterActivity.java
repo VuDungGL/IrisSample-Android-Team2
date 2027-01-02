@@ -5,6 +5,9 @@ import android.net.*;
 import android.os.*;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.LiveData;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 import com.iritech.irissample.sync.manager.SyncManager;
 import org.json.*;
 import java.text.SimpleDateFormat;
@@ -21,6 +24,8 @@ public class SyncCenterActivity extends AppCompatActivity {
     private boolean active,loading,requesting; private int epoch;
     private java.util.UUID requested;
     private String rendered;
+    private boolean retry;
+    private ProgressBar progress;
     private final Runnable tick=new Runnable(){public void run(){refresh();if(active)handler.postDelayed(this,2_000);}};
     static Intent intent(Context c){return new Intent(c,SyncCenterActivity.class).putExtra("identity",ExistingStudentEnrollmentRepository.identity(c));}
     @Override protected void onCreate(Bundle state){
@@ -33,18 +38,75 @@ public class SyncCenterActivity extends AppCompatActivity {
         sync = FeatureUi.button(content, getString(R.string.sync_center_now));
         FeatureUi.primary(sync);
         sync.setEnabled(false);
-        sync.setOnClickListener(v->{if(!repository.authorized()||!sync.isEnabled())return;sync.setEnabled(false);
-            requesting=true;
-            worker.execute(()->{java.util.UUID result=null;try{result=repository.sync();}catch(RuntimeException ignored){}
-                java.util.UUID id=result;handler.post(()->{requesting=false;if(isDestroyed()||!repository.authorized())return;
-                    if(id==null){message.setText(R.string.sync_center_error);return;}
-                    requested=id;message.setText(R.string.sync_center_queued);
-                    androidx.lifecycle.LiveData<androidx.work.WorkInfo> work=androidx.work.WorkManager.getInstance(this).getWorkInfoByIdLiveData(id);
-                    work.observe(this,info->{if(info!=null&&info.getState().isFinished()){requested=null;rendered=null;work.removeObservers(this);}if(active&&repository.authorized())refresh();});
-                });});
-        });
+        progress = new ProgressBar(this);
+        progress.setVisibility(android.view.View.GONE);
+        content.addView(progress);
+        sync.setOnClickListener(v -> requestSync());
         rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);content.addView(rows);
+        if (state != null && state.getString("syncWork") != null) {
+            observeRequest(UUID.fromString(state.getString("syncWork")));
+        }
     }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (requested != null) state.putString("syncWork", requested.toString());
+    }
+
+    private void requestSync() {
+        if (!repository.authorized() || !sync.isEnabled() || requesting || requested != null) return;
+        sync.setEnabled(false);
+        requesting = true;
+        message.setText(R.string.sync_center_preparing);
+        progress.setVisibility(android.view.View.VISIBLE);
+        worker.execute(() -> {
+            UUID result = null;
+            try {
+                result = repository.sync();
+            } catch (RuntimeException unavailable) {
+                // Không hiển thị lỗi máy chủ thô hoặc dữ liệu phiên.
+            }
+            UUID id = result;
+            handler.post(() -> {
+                requesting = false;
+                if (isDestroyed() || isFinishing() || !repository.authorized()) return;
+                if (id == null) finishRequest(false);
+                else observeRequest(id);
+            });
+        });
+    }
+
+    private void observeRequest(UUID id) {
+        requested = id;
+        sync.setEnabled(false);
+        message.setText(R.string.sync_center_queued);
+        LiveData<WorkInfo> work = WorkManager.getInstance(this).getWorkInfoByIdLiveData(id);
+        work.observe(this, info -> {
+            if (!repository.authorized()) {
+                finish();
+                return;
+            }
+            if (info == null || info.getState().isFinished()) {
+                work.removeObservers(this);
+                finishRequest(info != null && info.getState() == WorkInfo.State.SUCCEEDED);
+                return;
+            }
+            boolean running = info.getState() == WorkInfo.State.RUNNING;
+            progress.setVisibility(running ? android.view.View.VISIBLE : android.view.View.GONE);
+            message.setText(running ? R.string.sync_center_running : info.getRunAttemptCount() > 0
+                    ? R.string.sync_center_backoff : R.string.sync_center_queued);
+        });
+    }
+
+    private void finishRequest(boolean completed) {
+        requested = null;
+        retry = !completed;
+        rendered = null;
+        progress.setVisibility(android.view.View.GONE);
+        message.setText(completed ? R.string.sync_center_finished : R.string.sync_center_failed);
+        refresh();
+    }
+
     private boolean connected(){ConnectivityManager m=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         android.net.NetworkInfo n=m==null?null:m.getActiveNetworkInfo();return n!=null&&n.isConnected();}
     private void refresh(){if(!active||loading)return;loading=true;int run=epoch;
@@ -52,6 +114,7 @@ public class SyncCenterActivity extends AppCompatActivity {
             SyncCenterRepository.Snapshot ready=snapshot;handler.post(()->{loading=false;if(!active||run!=epoch)return;
                 if(!repository.authorized()){finish();return;}if(ready==null){rows.removeAllViews();sync.setEnabled(false);message.setText(R.string.sync_center_error);return;}
                 sync.setEnabled(ready.online&&requested==null&&!requesting);
+                sync.setText(retry || ready.failed > 0 ? R.string.sync_center_retry : R.string.sync_center_now);
                 SyncManager manager=SyncManager.getInstanceOrNull();boolean running=manager!=null&&manager.isSyncingNow();
                 StringBuilder fingerprint=new StringBuilder(ready.online+":"+ready.pending+":"+ready.failed+":"+ready.deferred+":"+connected()+":"+running+":"+ready.history);
                 
@@ -69,7 +132,7 @@ public class SyncCenterActivity extends AppCompatActivity {
             });});
     }
     @Override protected void onResume(){super.onResume();if(repository==null||!repository.authorized()){finish();return;}active=true;epoch++;rendered=null;handler.post(tick);
-        worker.execute(()->{try{repository.autoSync();}catch(RuntimeException ignored){}});}
+        if (requested == null && !requesting) worker.execute(()->{try{repository.autoSync();}catch(RuntimeException ignored){}});}
     @Override protected void onPause(){active=false;loading=false;epoch++;handler.removeCallbacks(tick);if(rows!=null)rows.removeAllViews();super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);worker.shutdownNow();super.onDestroy();}
 }

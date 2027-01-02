@@ -1,6 +1,5 @@
 package com.iritech.irissample;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 final class StudentInvitation {
@@ -14,17 +13,31 @@ final class StudentInvitation {
     static String message(JsonObject result) {
         // Only legacy servers omit this field. Never provision twice on a partial success.
         if (result == null || !result.has("invitation_status")) return ServerFaceRequest.REGISTRATION_SUCCESS;
-        JsonElement status = result.get("invitation_status");
-        if (!status.isJsonPrimitive() || !status.getAsJsonPrimitive().isString()) return UNCONFIRMED;
-        switch (status.getAsString()) {
-            case "sent": return SENT;
-            case "mail_failed": return "Đã tạo tài khoản nhưng gửi email lỗi. Liên hệ quản trị viên.";
-            case "invalid_dob": return NO_DOB;
-            case "no_email": return NO_EMAIL;
-            case "conflict": return "Đã lưu hồ sơ. Tài khoản hoặc email đã tồn tại.";
-            case "not_configured": return "Đã lưu hồ sơ. Máy chủ chưa cấu hình gửi email.";
-            case "failed": return "Đã lưu hồ sơ. Hãy nhờ quản trị viên kiểm tra tài khoản.";
+        switch (InvitationHistory.registration(result)) {
+            case SENT: return SENT;
+            case FAILED: return "Đã tạo tài khoản nhưng gửi email lỗi. Liên hệ quản trị viên.";
+            case NO_DOB: return NO_DOB;
+            case NO_EMAIL: return NO_EMAIL;
+            case CONFLICT: return "Đã lưu hồ sơ. Tài khoản hoặc email đã tồn tại.";
+            case NOT_CONFIGURED: return "Đã lưu hồ sơ. Máy chủ chưa cấu hình gửi email.";
+            case PROVISION_FAILED: return "Đã lưu hồ sơ. Hãy nhờ quản trị viên kiểm tra tài khoản.";
             default: return UNCONFIRMED;
         }
+    }
+
+    static JsonObject notification(String recipient, String name, String details) {
+        JsonObject body = new JsonObject();
+        body.addProperty("event", "student_account_created");
+        body.addProperty("recipient", recipient);
+        body.addProperty("name", name);
+        body.addProperty("details", details);
+        return body;
+    }
+
+    static JsonObject reminder(String recipient) {
+        return notification(recipient, "bạn",
+                "Hãy đăng nhập IriAegis bằng email nhận thư và mật khẩu hiện tại. "
+                        + "Nếu chưa nhận được mật khẩu hoặc không đăng nhập được, hãy liên hệ quản trị viên. "
+                        + "Thư này không thay đổi mật khẩu của bạn.");
     }
 }

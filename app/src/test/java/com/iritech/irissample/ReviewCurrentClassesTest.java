@@ -167,4 +167,34 @@ public class ReviewCurrentClassesTest {
         db.execSQL("UPDATE checkin_history SET checkin_time='07:99' WHERE subject_id='A'");
         assertTrue(CurrentClasses.load(helper, NOW).students.isEmpty());
     }
+
+    @Test public void liveRosterIgnoresOtherShiftsAndFutureScans() {
+        db.execSQL("UPDATE subjects SET time_slot='Thứ 2 - 14:00 đến 16:00' WHERE subject_id='A'");
+        for (String stamp : new String[]{"07:00:00","14:00:00","14:16:00"}) {
+            enroll(stamp, "A");
+            db.execSQL("INSERT INTO checkin_history(student_id,subject_id,checkin_date,checkin_time)"
+                    + " VALUES(?,'A','2026-12-07',?)", new Object[]{stamp,stamp});
+        }
+        CurrentClasses live = CurrentClasses.load(helper, Instant.parse("2026-12-07T07:15:00Z").toEpochMilli());
+        assertEquals(3, live.rosters.get("A").names.size());
+        assertEquals(Collections.singleton("14:00:00"), live.rosters.get("A").scans.keySet());
+        assertEquals(live.students, live.rosters.get("A").scans.keySet());
+    }
+
+    @Test public void withdrawnLearnerCannotRecordDemo() {
+        enroll("S1", "A");
+        AccessPolicy.signIn(TEACHER);
+        try (DemoAttendanceStore demo = new DemoAttendanceStore(context)) {
+            assertTrue(demo.record("S1","A","2026-12-07","07:05"));
+            db.execSQL("UPDATE enrollments SET enrollment_status='Dropped' WHERE student_id='S1'");
+            org.junit.Assert.assertFalse(demo.record("S1","A","2026-12-07","07:06"));
+        }
+    }
+
+    @Test public void mailObservationPersistsForOnlyOneViewer() {
+        new InvitationHistory(context).mail("S1", InvitationHistory.Mail.FAILED);
+        assertEquals(InvitationHistory.Mail.FAILED, new InvitationHistory(context).mail("S1"));
+        AccessPolicy.signIn(TEACHER);
+        assertEquals(InvitationHistory.Mail.UNKNOWN, new InvitationHistory(context).mail("S1"));
+    }
 }

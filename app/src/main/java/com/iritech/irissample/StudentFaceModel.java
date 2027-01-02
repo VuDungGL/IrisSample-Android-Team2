@@ -39,6 +39,30 @@ public final class StudentFaceModel extends ViewModel {
     private State beforeCapture;
     String error;
     boolean needsUpdate;
+    private boolean wasPending, noLongerPending;
+    private int pollGeneration;
+    private String failureHint;
+
+    String statusHint(State status) {
+        if (status == State.ERROR && failureHint != null)
+            return failureHint.contains("chạm") ? failureHint : failureHint + " Chạm để thử lại.";
+        if (status == State.MISSING && needsUpdate) return "Cần cập nhật ảnh khuôn mặt. Chạm để gửi ảnh mới.";
+        if (status == State.MISSING && noLongerPending)
+            return "Ảnh không còn chờ duyệt. Hỏi giảng viên về lý do hoặc chạm để gửi lại.";
+        return status.label;
+    }
+
+    private void applyStatus(JSONObject json) throws JSONException {
+        boolean update = json.optBoolean("needs_update");
+        State next = json.getBoolean("pending") ? State.PENDING
+                : json.getBoolean("registered") && !update ? State.REGISTERED : State.MISSING;
+        boolean changed = needsUpdate != update || state.getValue() != next;
+        needsUpdate = update;
+        noLongerPending = next == State.MISSING && (wasPending || noLongerPending);
+        wasPending = next == State.PENDING;
+        failureHint = null;
+        if (changed) state.setValue(next);
+    }
 
     void attach(StudentSession session) {
         if (owner == null) owner = session;
@@ -56,6 +80,7 @@ public final class StudentFaceModel extends ViewModel {
         State cur = state.getValue();
         if (current == null || current != owner || active != null
                 || cur == State.CAMERA || cur == State.SENDING) return;
+        int generation = ++pollGeneration;
         Context app = context.getApplicationContext();
         Request request = new Request.Builder()
                 .url(owner.server + "api/v1/student/me/face")
@@ -71,16 +96,11 @@ public final class StudentFaceModel extends ViewModel {
                     if (res.code() != 200 || res.body() == null) return;
                     String body = res.body().string();
                     new Handler(Looper.getMainLooper()).post(() -> {
-                        if (owner != StudentSession.current(app) || active != null) return;
+                        if (generation != pollGeneration || owner != StudentSession.current(app) || active != null) return;
                         try {
                             JSONObject json = new JSONObject(body);
                             if (json.opt("registered") instanceof Boolean && json.opt("pending") instanceof Boolean) {
-                                needsUpdate = json.optBoolean("needs_update");
-                                State next = json.getBoolean("pending") ? State.PENDING
-                                        : json.getBoolean("registered") && !needsUpdate ? State.REGISTERED : State.MISSING;
-                                if (state.getValue() != next) {
-                                    state.setValue(next);
-                                }
+                                applyStatus(json);
                             }
                         } catch (JSONException ignored) { }
                     });
@@ -93,6 +113,7 @@ public final class StudentFaceModel extends ViewModel {
         State status = state.getValue();
         if (owner == null || owner != StudentSession.current(context) || active != null
                 || (status != State.MISSING && status != State.PENDING)) return null;
+        pollGeneration++;
         beforeCapture = status;
         state.setValue(State.CAMERA);
         return new Intent(context, FaceCaptureActivity.class)
@@ -131,6 +152,7 @@ public final class StudentFaceModel extends ViewModel {
     }
 
     private void enqueue(Context app, byte[] photo) {
+        pollGeneration++;
         boolean post = photo != null;
         Request.Builder request = new Request.Builder()
                 .url(owner.server + "api/v1/student/me/" + (post ? "face-request" : "face"))
@@ -166,13 +188,13 @@ public final class StudentFaceModel extends ViewModel {
             try {
                 JSONObject json = new JSONObject(body);
                 if (post && Boolean.TRUE.equals(json.opt("pending"))) {
+                    wasPending = true;
+                    noLongerPending = false;
                     state.setValue(State.PENDING);
                     return;
                 }
                 if (!post && json.opt("registered") instanceof Boolean && json.opt("pending") instanceof Boolean) {
-                    needsUpdate = json.optBoolean("needs_update");
-                    state.setValue(json.getBoolean("pending") ? State.PENDING
-                            : json.getBoolean("registered") && !needsUpdate ? State.REGISTERED : State.MISSING);
+                    applyStatus(json);
                     return;
                 }
             } catch (JSONException ignored) { /* Never display the raw response. */ }
@@ -180,6 +202,7 @@ public final class StudentFaceModel extends ViewModel {
         String code = status == 429 ? "LIMIT" : status == 413 ? "PHOTO_TOO_LARGE"
                 : status == 0 ? "NETWORK" : status == 403 ? "FORBIDDEN" : ApiError.faceReason(ApiError.parse(body));
         error = message(code);
+        failureHint = error;
         state.setValue("FACE_ALREADY_REGISTERED".equals(code) ? State.REGISTERED : State.ERROR);
     }
 
@@ -199,6 +222,7 @@ public final class StudentFaceModel extends ViewModel {
     }
 
     @Override protected void onCleared() {
+        pollGeneration++;
         if (active != null) active.cancel();
         active = null;
         owner = null;

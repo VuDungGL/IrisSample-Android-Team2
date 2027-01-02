@@ -451,7 +451,10 @@ public class IrisDesignRobolectricTest {
         values.put("student_id", id(student));
         values.put("subject_id", subject);
         values.put("checkin_date", date(time));
-        values.put("checkin_time", "07:00:00");
+        // Today's synthetic scans must fall within slotAroundNow, including afternoon runs.
+        Calendar clock = vietnam(time);
+        values.put("checkin_time", time == now ? String.format(Locale.ROOT, "%02d:%02d:00",
+                clock.get(Calendar.HOUR_OF_DAY), clock.get(Calendar.MINUTE)) : "07:00:00");
         db.insertOrThrow("checkin_history", null, values);
     }
     /** 25 sinh viên × 4 buổi trước = 100 lượt; đúng present lượt có mặt, lượt vắng rải đều. */

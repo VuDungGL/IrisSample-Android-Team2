@@ -21,6 +21,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.AppCompatCheckBox;
 import androidx.core.content.ContextCompat;
+import com.google.gson.JsonObject;
 import com.iritech.irissample.auth.AuthTokenStore;
 import com.iritech.irissample.auth.TokenAuthenticator;
 import com.iritech.irissample.sync.api.SyncApiFactory;
@@ -43,7 +44,11 @@ public class StudentAccountActivity extends AppCompatActivity {
     private String studentId, email, server, accountId, scope, accountStatus;
     private long generation;
     private StudentAccountApi api;
-    private Call<StudentAccountApi.Result> pending;
+    private Call<?> pending;
+    private InvitationHistory history;
+    private TextView mailStatus;
+    private Button sendReminder;
+    private String verifiedEmail;
     private boolean busy, destroyed;
     /** Lệnh ghi đã gửi nhưng màn hình bị tạo lại trước khi có kết quả; chỉ lưu cờ này, không lưu mật khẩu. */
     private boolean unconfirmedWrite;
@@ -93,6 +98,12 @@ public class StudentAccountActivity extends AppCompatActivity {
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.bottomMargin = getResources().getDimensionPixelSize(R.dimen.ui_spacing_md);
         content.addView(message, statusParams);
+        history = new InvitationHistory(this);
+        mailStatus = FeatureUi.text(content, history.mailLabel(studentId));
+        mailStatus.setTag("invitation-status");
+        sendReminder = FeatureUi.button(content, "Gửi thư hướng dẫn đăng nhập");
+        sendReminder.setTag("invitation-retry");
+        sendReminder.setOnClickListener(v -> confirmReminder());
 
         credentialsForm = new LinearLayout(this);
         credentialsForm.setOrientation(LinearLayout.VERTICAL);
@@ -188,9 +199,9 @@ public class StudentAccountActivity extends AppCompatActivity {
                 // Máy chủ từ chối 401 trước khi thay đổi gì, nên làm mới token rồi gửi lại là an toàn.
                 .authenticator(new TokenAuthenticator(this, baseUrl))
                 .addInterceptor(chain -> {
-                    if (!sameIdentity()) throw new IOException("Session changed");
                     String token = tokens.getAuthToken();
-                    if (token == null || token.isEmpty()) throw new IOException("Session changed");
+                    if (token == null || token.isEmpty() || !sameIdentity() || !superAdmin())
+                        throw new IOException("Session changed");
                     return chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer " + token).build());
                 }).build();
         return new Retrofit.Builder().baseUrl(baseUrl)
@@ -212,6 +223,9 @@ public class StudentAccountActivity extends AppCompatActivity {
         boolean active = "ACTIVE".equals(accountStatus);
         boolean disabled = "DISABLED".equals(accountStatus);
         boolean editable = canEditCredentials();
+        mailStatus.setText(history.mailLabel(studentId));
+        sendReminder.setVisibility(active ? View.VISIBLE : View.GONE);
+        sendReminder.setEnabled(active && verifiedEmail != null && !busy);
         credentialsForm.setVisibility(disabled ? View.GONE : View.VISIBLE);
         save.setText(active ? R.string.student_account_reset : R.string.student_account_create);
         save.setEnabled(editable && !busy);
@@ -234,6 +248,78 @@ public class StudentAccountActivity extends AppCompatActivity {
         if (busy || api == null || !allowed()) return;
         closeConfirmDialog(); accountStatus = null; clearSecrets();
         execute(api.status(studentId), Op.LOAD, null);
+    }
+
+    private void confirmReminder() {
+        if (busy || !"ACTIVE".equals(accountStatus) || verifiedEmail == null || !allowed()) return;
+        String recipient = verifiedEmail;
+        closeConfirmDialog();
+        confirmDialog = new AlertDialog.Builder(this)
+                .setTitle("Gửi thư hướng dẫn đăng nhập?")
+                .setMessage("Gửi đến " + recipient + ". Thư không chứa mật khẩu và không đặt lại mật khẩu. "
+                        + "Nếu lần trước chưa rõ kết quả, hãy kiểm tra hộp thư để tránh gửi trùng.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Gửi thư", (dialog, which) -> verifyAndSend(recipient))
+                .show();
+    }
+
+    private void verifyAndSend(String recipient) {
+        if (busy || !"ACTIVE".equals(accountStatus) || !recipient.equals(verifiedEmail) || !allowed()) return;
+        clearSecrets();
+        busy = true;
+        controls();
+        message.setText("Đang kiểm tra lại tài khoản…");
+        int request = ++requestGeneration;
+        Call<StudentAccountApi.Result> check = api.status(studentId);
+        pending = check;
+        check.enqueue(new Callback<StudentAccountApi.Result>() {
+            @Override public void onResponse(Call<StudentAccountApi.Result> call, Response<StudentAccountApi.Result> response) {
+                if (request != requestGeneration || !allowed()) return;
+                StudentAccountApi.Account account = response.body() == null ? null : response.body().account;
+                if (!response.isSuccessful() || !validAccount(account, Op.LOAD, null)
+                        || !"ACTIVE".equals(account.status) || !recipient.equals(account.email)) {
+                    rejectReminder();
+                    return;
+                }
+                history.account(studentId, account.status);
+                // If the process stops before a receipt arrives, never imply success or auto-replay.
+                history.mail(studentId, InvitationHistory.Mail.UNCONFIRMED);
+                mailStatus.setText("Đang gửi thư hướng dẫn…");
+                message.setText(R.string.student_account_active);
+                Call<JsonObject> send = api.notifyStudent(StudentInvitation.reminder(recipient));
+                pending = send;
+                send.enqueue(new Callback<JsonObject>() {
+                    @Override public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        finishReminder(request, InvitationHistory.receipt(response));
+                    }
+                    @Override public void onFailure(Call<JsonObject> call, Throwable error) {
+                        finishReminder(request, InvitationHistory.Mail.UNCONFIRMED);
+                    }
+                });
+            }
+
+            @Override public void onFailure(Call<StudentAccountApi.Result> call, Throwable error) {
+                if (request == requestGeneration && allowed()) rejectReminder();
+            }
+        });
+    }
+
+    private void rejectReminder() {
+        pending = null;
+        busy = false;
+        accountStatus = null;
+        verifiedEmail = null;
+        history.account(studentId, null);
+        message.setText("Không xác minh được tài khoản và email. Chưa gửi thư. Hãy tải lại.");
+        controls();
+    }
+
+    private void finishReminder(int request, InvitationHistory.Mail outcome) {
+        if (request != requestGeneration || !allowed()) return;
+        pending = null;
+        busy = false;
+        history.mail(studentId, outcome);
+        controls();
     }
 
     private void submit() {
@@ -297,7 +383,10 @@ public class StudentAccountActivity extends AppCompatActivity {
     }
 
     private void execute(Call<StudentAccountApi.Result> call, Op op, String expectedStatus) {
-        if (op != Op.LOAD) unconfirmedWrite = true;
+        if (op != Op.LOAD) {
+            unconfirmedWrite = true;
+            history.account(studentId, null);
+        }
         busy = true; controls(); message.setText(R.string.student_account_working);
         int request = ++requestGeneration; pending = call;
         call.enqueue(new Callback<StudentAccountApi.Result>() {
@@ -324,6 +413,10 @@ public class StudentAccountActivity extends AppCompatActivity {
                 StudentAccountApi.Account value = response.body() == null ? null : response.body().account;
                 if (response.isSuccessful() && validAccount(value, op, expectedStatus)) {
                     accountStatus = value.status;
+                    verifiedEmail = value.email;
+                    history.account(studentId, value.status);
+                    if (response.body().invitation_status != null)
+                        history.mail(studentId, InvitationHistory.registration(response.body().invitation_status));
                     loginEmail.setText(value.email == null ? "" : value.email);
                     if (op == Op.CREDENTIALS) {
                         message.setText(R.string.student_account_saved);

@@ -52,7 +52,7 @@ final class SchedulePanel {
                     eligible.add(row.course.id);
             }
             int[] found=null;
-            if(!full&&rows!=null&&!rows.isEmpty())try{found=repository.attendance(rows.get(0));}catch(RuntimeException ignored){}
+            if(!full&&rows!=null&&!rows.isEmpty())try{found=repository.liveAttendance(rows.get(0), System.currentTimeMillis());}catch(RuntimeException ignored){}
             int[] attendance=found;
             handler.post(()->{loading=false;if(!active||run!=epoch)return;
                 parent.removeAllViews();if(!repository.authorized())return;

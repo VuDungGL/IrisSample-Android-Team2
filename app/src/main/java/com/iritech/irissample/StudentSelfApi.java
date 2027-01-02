@@ -35,7 +35,7 @@ interface StudentSelfApi {
         Integer credits;
     }
     class HistoryPage { List<History> items; boolean has_more; int limit, offset; Integer total; }
-    class History { String subject_id, subject_name, checkin_date, checkin_time; }
+    class History { String subject_id, subject_name, checkin_date, checkin_time, checkin_method; }
     class Summary { String student_id; List<CourseSummary> items; }
     class CourseSummary {
         String subject_id, subject_name;

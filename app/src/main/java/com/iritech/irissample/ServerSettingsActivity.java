@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.iritech.irissample.sync.data.AndroidSyncPrefs;
+import com.iritech.irissample.sync.manager.SyncManager;
 import com.iritech.irissample.sync.data.SQLiteSyncRepository;
 import com.iritech.irissample.sync.api.SyncApiFactory;
 
@@ -34,13 +35,16 @@ import androidx.work.WorkManager;
 import androidx.lifecycle.LiveData;
 import androidx.work.WorkInfo;
 
-import java.util.List;
+import androidx.lifecycle.ViewModelProvider;
+import com.iritech.irissample.ServerSettingsModel.Action;
 
 public class ServerSettingsActivity extends AppCompatActivity {
 
     private EditText editServerUrl;
     private TextView txtConnectionStatus;
     private AndroidSyncPrefs prefs;
+    private boolean busy, manualPending;
+    private int connectionCheck;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,6 +79,7 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
         // Lưu chế độ khi người dùng chọn
         Runnable useThisDevice = () -> {
+            findViewById(R.id.serverActionStatus).setVisibility(View.GONE);
             prefs.setServerMode(false);
             prefs.setAutoSyncEnabled(false);
 
@@ -108,23 +113,9 @@ public class ServerSettingsActivity extends AppCompatActivity {
                     .show();
         });
 
-        radioServer.setOnClickListener(v -> {
-            DemoData.remove(DatabaseHelper.getInstance(this));
-            if (!prefs.isServerMode() && !prefs.isInitialImportDone()) {
-                DatabaseHelper.getInstance(this).enqueueAllForSync();
-                prefs.setInitialImportDone(true);
-            }
-            prefs.setServerMode(true);
-            SyncWorkScheduler.triggerSyncIfServerMode(this);
-
-            AppNotice.makeText(
-                    this,
-                    "Đã chuyển sang máy chủ chung",
-                    Toast.LENGTH_SHORT
-            ).show();
-            showSections();
-        });
-
+        ServerSettingsModel model = new ViewModelProvider(this).get(ServerSettingsModel.class);
+        radioServer.setOnClickListener(v ->
+                model.start(Action.SERVER, null, getPreferences(MODE_PRIVATE)));
 
         editServerUrl = findViewById(R.id.editServerUrl);
         txtConnectionStatus = findViewById(R.id.txtConnectionStatus);
@@ -148,50 +139,63 @@ public class ServerSettingsActivity extends AppCompatActivity {
         editServerUrl.setText(savedUrl);
         showSections();
 
+        TextView actionStatus = findViewById(R.id.serverActionStatus);
+        androidx.activity.OnBackPressedCallback waitForChange = new androidx.activity.OnBackPressedCallback(false) {
+            @Override public void handleOnBackPressed() {
+                AppNotice.makeText(ServerSettingsActivity.this,
+                        "Vui lòng chờ thao tác hoàn tất.", Toast.LENGTH_SHORT).show();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, waitForChange);
+        model.state.observe(this, state -> {
+            if (state == null) return;
+            busy = state.busy;
+            waitForChange.setEnabled(busy);
+            for (View control : new View[]{radioServer, radioStandalone, switchAutoSync,
+                    editServerUrl, btnSaveServer, btnTestConnection}) control.setEnabled(!busy);
+            btnSyncNow.setEnabled(!busy && !manualPending);
+            actionStatus.setVisibility(busy || state.error != null ? View.VISIBLE : View.GONE);
+            actionStatus.setText(busy ? state.action.progress : state.error);
+            if (busy) {
+                if (state.action == Action.SAVE) connectionCheck++;
+                if (state.action == Action.SAVE) txtConnectionStatus.setText("");
+                if (state.action == Action.SYNC) {
+                    txtSyncStatus.setText("");
+                    setManualSyncProgress(true, state.action.progress, txtSyncStatus);
+                    actionStatus.setVisibility(View.GONE);
+                }
+                return;
+            }
+            if (prefs.isServerMode()) radioServer.setChecked(true);
+            else radioStandalone.setChecked(true);
+            switchAutoSync.setChecked(prefs.isAutoSyncEnabled());
+            showSections();
+            if (state.action == Action.SYNC) {
+                if (state.work != null) observeSyncStatus(state.work, btnSyncNow, txtSyncStatus);
+                else {
+                    setManualSyncProgress(false, null, txtSyncStatus);
+                    btnSyncNow.setText(R.string.sync_center_retry);
+                }
+            } else if (state.error == null) {
+                if (state.action == Action.SAVE) editServerUrl.setText(prefs.getServerUrl());
+                AppNotice.makeText(this, state.action == Action.SERVER
+                        ? "Đã chuyển sang máy chủ chung" : "Đã lưu cấu hình máy chủ",
+                        Toast.LENGTH_SHORT).show();
+            } else if (state.action == Action.SAVE) {
+                editServerUrl.setError(state.error);
+            }
+            model.state.setValue(null);
+        });
+
         btnSaveServer.setOnClickListener(v -> {
             try {
                 String url = validateUrl();
-                String oldRawUrl = prefs.hasConfiguredServer() ? prefs.getServerUrl() : "";
-                String oldUrl = oldRawUrl == null || oldRawUrl.trim().isEmpty()
-                        ? "" : SyncApiFactory.normalizeAndValidateBaseUrl(oldRawUrl);
-
-                if (!url.equals(oldUrl)) {
-                    com.iritech.irissample.sync.manager.SyncManager running =
-                            com.iritech.irissample.sync.manager.SyncManager.getInstanceOrNull();
-                    if (running != null && running.isSyncingNow()) {
-                        editServerUrl.setError("Đang đồng bộ. Vui lòng thử lại sau khi hoàn tất.");
-                        return;
-                    }
-                    if (oldRawUrl != null && !oldRawUrl.trim().isEmpty()
-                            && prefs.isInitialImportDone()) {
-                        SQLiteSyncRepository repo = new SQLiteSyncRepository(this);
-                        if (repo.getPendingCount() > 0 || repo.getFailedCount() > 0) {
-                            editServerUrl.setError("Còn dữ liệu chưa gửi lên máy chủ cũ. Hãy đồng bộ trước khi đổi máy chủ.");
-                            return;
-                        }
-                    }
-                    SyncWorkScheduler.cancelAllSync(getApplicationContext());
-                    if (oldRawUrl != null && !oldRawUrl.trim().isEmpty()
-                            && prefs.isInitialImportDone()) {
-                        DatabaseHelper.getInstance(this).clearServerCache();
-                        prefs.setLastSeq(0);
-                        prefs.setLastSyncTime(0);
-                        prefs.setScopeSignature(null);
-                        prefs.setScopeInvalid(false);
-                        prefs.setInitialImportDone(true);
-                    }
-                    prefs.setAutoSyncEnabled(false);
-                    switchAutoSync.setChecked(false);
-                    prefs.clearAuthSession();
+                SyncManager manager = SyncManager.getInstanceOrNull();
+                if (!url.equals(prefs.getServerUrl()) && manager != null && manager.isSyncingNow()) {
+                    editServerUrl.setError("Đang đồng bộ. Vui lòng thử lại sau khi hoàn tất.");
+                    return;
                 }
-
-                prefs.setServerUrl(url);
-                SyncApiFactory.clearCache();
-                showSections();
-
-                AppNotice.makeText(this,
-                        "Đã lưu cấu hình máy chủ",
-                        Toast.LENGTH_SHORT).show();
+                model.start(Action.SAVE, url, getPreferences(MODE_PRIVATE));
             } catch (IllegalArgumentException e) {
                 editServerUrl.setError(e.getMessage());
             }
@@ -219,21 +223,8 @@ public class ServerSettingsActivity extends AppCompatActivity {
                 return;
             }
 
-            txtSyncStatus.setText("Đang gửi yêu cầu đồng bộ...");
-
-            try {
-                new SQLiteSyncRepository(this).retryFailedChanges();
-                UUID workId = SyncWorkScheduler.triggerImmediateSync(getApplicationContext());
-                getPreferences(MODE_PRIVATE).edit().putString("manual_sync_id", workId.toString()).apply();
-                observeSyncStatus(workId, btnSyncNow, txtSyncStatus);
-
-            } catch (Exception e) {
-                txtSyncStatus.setText(
-                        "Không thể yêu cầu đồng bộ. Vui lòng thử lại."
-                );
-            }
+            model.start(Action.SYNC, null, getPreferences(MODE_PRIVATE));
         });
-
 
         switchAutoSync.setChecked(prefs.isAutoSyncEnabled());
 
@@ -360,22 +351,28 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
     private void observeSyncStatus(UUID workId, Button button, TextView status) {
         if (manualSyncWork != null) manualSyncWork.removeObservers(this);
+        manualPending = true;
         button.setEnabled(false);
         setManualSyncProgress(true, "Đang đồng bộ dữ liệu…", status);
         manualSyncWork = WorkManager.getInstance(this).getWorkInfoByIdLiveData(workId);
         manualSyncWork.observe(this, work -> {
             if (work == null) {
-                button.setEnabled(true);
+                manualPending = false;
+                button.setEnabled(!busy);
+                button.setText(R.string.sync_center_retry);
                 setManualSyncProgress(false, null, status);
                 status.setText("Không tìm thấy yêu cầu đồng bộ.");
                 getPreferences(MODE_PRIVATE).edit().remove("manual_sync_id").apply();
                 return;
             }
-            button.setEnabled(work.getState().isFinished());
+            manualPending = !work.getState().isFinished();
+            button.setEnabled(!busy && !manualPending);
+            button.setText(work.getState() == WorkInfo.State.FAILED || work.getState() == WorkInfo.State.CANCELLED
+                    ? R.string.sync_center_retry : R.string.sync_center_now);
             switch (work.getState()) {
                 case ENQUEUED:
-                    setManualSyncProgress(true, work.getRunAttemptCount() > 0
-                            ? "Đang chờ lượt đồng bộ tiếp theo…" : "Đang đồng bộ dữ liệu…", status);
+                    setManualSyncProgress(true, getString(work.getRunAttemptCount() > 0
+                            ? R.string.sync_center_backoff : R.string.sync_center_queued), status);
                     break;
                 case BLOCKED:
                     setManualSyncProgress(true, "Đang chờ lượt đồng bộ trước đó…", status);
@@ -443,6 +440,7 @@ public class ServerSettingsActivity extends AppCompatActivity {
             return;
         }
 
+        int check = ++connectionCheck;
         showConnection("Đang kiểm tra...", R.color.colorTextSecondary);
 
         new Thread(() -> {
@@ -475,7 +473,11 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
             final String message = result;
             final int color = connected ? R.color.colorSuccess : R.color.colorDangerText;
-            runOnUiThread(() -> showConnection(message, color));
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && check == connectionCheck) {
+                    showConnection(message, color);
+                }
+            });
 
         }).start();
     }

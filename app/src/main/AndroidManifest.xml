@@ -93,6 +93,8 @@
             android:theme="@style/AppTheme.StudentDetail" />
         <activity android:name=".StudentAccountActivity" android:screenOrientation="portrait" android:exported="false"
             android:theme="@style/AppTheme.StudentDetail" android:label="@string/student_account_title" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".StudentInvitationActivity" android:exported="false"
+            android:theme="@style/AppTheme.StudentDetail" android:screenOrientation="portrait" />
         <activity android:name=".ClassAccountsActivity" android:exported="false"
             android:theme="@style/AppTheme.StudentDetail" android:screenOrientation="portrait" />
         <activity android:name=".FaceReviewActivity" android:exported="false"

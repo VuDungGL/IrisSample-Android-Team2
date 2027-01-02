@@ -43,6 +43,16 @@
                 android:text="Máy chủ chung" />
         </RadioGroup>
 
+        <TextView
+            android:id="@+id/serverActionStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:textColor="@color/colorTextPrimary"
+            android:visibility="gone" />
+
         <!-- Chỉ hiện khi chọn máy chủ -->
         <LinearLayout
             android:id="@+id/sectionServer"

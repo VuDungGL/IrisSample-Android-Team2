@@ -36,6 +36,16 @@ final class SmartScheduleRepository {
         }
         return result;
     }
+    int[] liveAttendance(SmartSchedulePlanner.Occurrence row, long now) {
+        synchronized (DatabaseWriteLock.class) {
+            DatabaseHelper helper = DatabaseHelper.getInstance(context);
+            if (!authorized() || !AccessPolicy.can(helper, AccessPolicy.Action.ATTENDANCE, row.course.id)) return null;
+            CurrentClasses.Roster roster = CurrentClasses.roster(helper.getReadableDatabase(), row, now);
+            if (roster == null || !authorized()) return null;
+            return new int[]{roster.scans.size(), roster.names.size()};
+        }
+    }
+
     /** {đã điểm danh trong ngày của buổi, sĩ số}; null nếu không được xem môn này. */
     int[] attendance(SmartSchedulePlanner.Occurrence row) {
         synchronized(DatabaseWriteLock.class) {

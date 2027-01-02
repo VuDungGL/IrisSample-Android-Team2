@@ -3,7 +3,6 @@ package com.iritech.irissample;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.widget.Toast;
 
 import com.iritech.irissample.auth.TokenAuthenticator;
@@ -27,7 +26,6 @@ import retrofit2.converter.gson.GsonConverterFactory;
  * an activation email prompting the student to sign in and change their password.
  */
 public final class StudentDobPassword {
-    private static final String TAG = "StudentDobPassword";
     private static final Pattern DOB_PATTERN = Pattern.compile("^(\\d{1,2})([/-])(\\d{1,2})\\2(\\d{4})$");
 
     private StudentDobPassword() {}
@@ -103,6 +101,7 @@ public final class StudentDobPassword {
         final String trimmedId = studentId.trim();
         final String trimmedEmail = email.trim();
         final String displayName = fullName == null || fullName.trim().isEmpty() ? trimmedId : fullName.trim();
+        InvitationHistory history = new InvitationHistory(app);
 
         new Thread(() -> {
             try {
@@ -113,11 +112,16 @@ public final class StudentDobPassword {
                         .readTimeout(20, TimeUnit.SECONDS)
                         .followRedirects(false)
                         .followSslRedirects(false)
+                        .retryOnConnectionFailure(false)
                         .authenticator(new TokenAuthenticator(app, base))
-                        .addInterceptor(chain -> chain.proceed(chain.request().newBuilder()
-                                .header("Authorization", "Bearer " + prefs.getAuthToken())
-                                .header("Accept", "application/json")
-                                .build()))
+                        .addInterceptor(chain -> {
+                            String token = prefs.getAuthToken();
+                            if (!owner.sameIdentity() || !AccessPolicy.can(DatabaseHelper.getInstance(app),
+                                    AccessPolicy.Action.ADMIN_MANAGE, null)) throw new java.io.IOException("Session changed");
+                            return chain.proceed(chain.request().newBuilder()
+                                    .header("Authorization", "Bearer " + token)
+                                    .header("Accept", "application/json").build());
+                        })
                         .build();
                 StudentAccountApi api = new Retrofit.Builder()
                         .baseUrl(base)
@@ -128,25 +132,34 @@ public final class StudentDobPassword {
                 Response<StudentAccountApi.Result> resp = api.provision(
                         trimmedId, new StudentAccountApi.Credentials(trimmedEmail, tempPassword)).execute();
                 if (!owner.sameIdentity()) return;
-                if (resp.isSuccessful()) {
-                    EmailService.sendAccountNotification(app, "student_account_created",
-                            trimmedEmail, displayName,
-                            activationEmailDetails(trimmedId, trimmedEmail, tempPassword));
+                StudentAccountApi.Account account = resp.body() == null ? null : resp.body().account;
+                InvitationHistory.Mail outcome;
+                if (resp.isSuccessful() && account != null && trimmedId.equals(account.student_id)
+                        && "ACTIVE".equals(account.status) && trimmedEmail.equals(account.email)) {
+                    history.account(trimmedId, account.status);
+                    outcome = InvitationHistory.receipt(api.notifyStudent(StudentInvitation.notification(
+                            trimmedEmail, displayName, activationEmailDetails(trimmedId, trimmedEmail, tempPassword))).execute());
                 } else if (resp.code() == 409) {
-                    notifyUi(app, "Tài khoản hoặc email đã tồn tại. Không gửi lại mật khẩu.");
+                    outcome = InvitationHistory.Mail.CONFLICT;
                 } else {
-                    Log.w(TAG, "Provision student account returned HTTP " + resp.code());
-                    notifyUi(app, "Đã lưu sinh viên, nhưng chưa tự tạo được tài khoản (HTTP " + resp.code() + ").");
+                    outcome = resp.code() >= 400 && resp.code() < 500 && resp.code() != 408
+                            ? InvitationHistory.Mail.PROVISION_FAILED : InvitationHistory.Mail.UNCONFIRMED;
                 }
+                if (!owner.sameIdentity()) return;
+                history.mail(trimmedId, outcome);
+                notifyUi(app, owner, outcome == InvitationHistory.Mail.SENT ? StudentInvitation.SENT
+                        : "Đã lưu hồ sơ. " + outcome.label + ". Hãy kiểm tra tài khoản sinh viên.");
             } catch (Exception e) {
-                Log.w(TAG, "Auto-provision student account failed", e);
-                notifyUi(app, "Đã lưu sinh viên, nhưng chưa kết nối được máy chủ để tạo tài khoản tự động.");
+                if (!owner.sameIdentity()) return;
+                history.mail(trimmedId, InvitationHistory.Mail.UNCONFIRMED);
+                notifyUi(app, owner, StudentInvitation.UNCONFIRMED);
             }
         }, "student-dob-provision").start();
     }
 
-    private static void notifyUi(Context app, String message) {
-        new Handler(Looper.getMainLooper()).post(() ->
-                AppNotice.makeText(app, message, Toast.LENGTH_LONG).show());
+    private static void notifyUi(Context app, ExistingStudentEnrollmentRepository owner, String message) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (owner.sameIdentity()) AppNotice.makeText(app, message, Toast.LENGTH_LONG).show();
+        });
     }
 }

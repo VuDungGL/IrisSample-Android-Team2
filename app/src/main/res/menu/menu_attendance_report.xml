@@ -5,4 +5,5 @@
     <item android:id="@+id/action_report_pdf" android:title="Xuất PDF có chỗ ký" app:showAsAction="never" />
     <item android:id="@+id/action_report_email" android:title="Gửi báo cáo qua email" app:showAsAction="never" />
     <item android:id="@+id/action_sessions" android:title="Các buổi đã điểm danh" app:showAsAction="never" />
+    <item android:id="@+id/action_adjustment_history" android:title="Điều chỉnh trên máy" app:showAsAction="never" />
 </menu>

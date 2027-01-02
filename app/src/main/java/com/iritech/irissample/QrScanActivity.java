@@ -56,7 +56,9 @@ public class QrScanActivity extends AppCompatActivity {
                 }
             } else {
                 needsRegistration = "FACE_NOT_REGISTERED".equals(error);
-                boolean retry = "INVALID_FACE".equals(error) || com.iritech.irissample.network.ApiError.faceHint(error) != null
+                // Rớt mạng lúc gửi: vé còn hạn nên chỉ cần quay mặt lại; máy chủ không ghi trùng.
+                boolean unsent = phase == Phase.SENDING && ("NETWORK".equals(error) || "SERVICE_UNAVAILABLE".equals(error));
+                boolean retry = unsent || "INVALID_FACE".equals(error) || com.iritech.irissample.network.ApiError.faceHint(error) != null
                         || "FACE_NOT_MATCHED".equals(error) && attemptsLeft > 0;
                 fail(QrApi.message(error, attemptsLeft), retry);
             }
@@ -149,6 +151,7 @@ public class QrScanActivity extends AppCompatActivity {
     private Flow flow;
     private LinearLayout body;
     private QrCamera camera;
+    private TextView scanNote;
     private boolean foreground;
 
     @Override protected void onCreate(Bundle state) {
@@ -213,7 +216,7 @@ public class QrScanActivity extends AppCompatActivity {
                 note(flow.phase == Phase.READING ? "Đang kiểm tra mã…" : "Đang xác minh khuôn mặt…");
                 break;
             case READY:
-                course(false);
+                course(flow.already);
                 note(flow.message != null ? flow.message : flow.already
                         ? "Bạn đã điểm danh môn này hôm nay. Bạn có thể trở về trang chủ."
                         : "Nhìn thẳng vào camera và làm theo hướng dẫn. Ứng dụng chỉ dùng khuôn mặt cho lần điểm danh này.");
@@ -257,7 +260,8 @@ public class QrScanActivity extends AppCompatActivity {
             flow.checkCapabilities();
             return;
         }
-        note("Đưa mã QR của giảng viên vào giữa khung.");
+        scanNote = note("Đưa mã QR của giảng viên vào giữa khung.");
+        scanNote.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         camera = new QrCamera(this, body, this::readCode, () -> {
             flow.fail("Không mở được camera sau. Hãy đóng ứng dụng đang dùng camera rồi quét lại.", false);
             render();
@@ -272,11 +276,16 @@ public class QrScanActivity extends AppCompatActivity {
         }
     }
 
-    private void readCode(String code) {
-        if (!foreground || !current() || flow.phase != Phase.SCAN || !code.startsWith("IRIQR1.")) return;
+    boolean readCode(String code) {
+        if (!foreground || !current() || flow.phase != Phase.SCAN) return false;
+        if (!code.startsWith("IRIQR1.")) {
+            scanNote.setText("Đây không phải mã điểm danh. Hãy quét mã QR trên màn hình của giảng viên.");
+            return false;
+        }
         flow.phase = Phase.READING;
         render();
         flow.request = QrApi.scan(flow.owner, code, flow);
+        return true;
     }
 
     private boolean expired() {
@@ -341,7 +350,7 @@ public class QrScanActivity extends AppCompatActivity {
         else ring.show(40, 20, "1/2", "Đã quét mã");
         line(card, done ? (flow.already ? "Đã điểm danh trước đó" : "Điểm danh thành công") : "Môn học", ink, 15);
         line(card, flow.name, ink, 21);
-        line(card, done ? flow.time : flow.id, ink, 16);
+        line(card, done && flow.time != null ? flow.time : flow.id, ink, 16);
     }
 
     private void line(LinearLayout card, String text, int color, int size) {
@@ -357,10 +366,11 @@ public class QrScanActivity extends AppCompatActivity {
         card.addView(view, -1, -2);
     }
 
-    private void note(String text) {
+    private TextView note(String text) {
         TextView view = FeatureUi.text(body, text);
         view.setGravity(Gravity.CENTER);
         view.setTextIsSelectable(false);
+        return view;
     }
 
     private void action(String text, Runnable click) {

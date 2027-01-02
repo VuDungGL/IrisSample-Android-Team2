@@ -49,6 +49,7 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     private final Runnable tick = this::countDown;
     private final Runnable poll = this::load;
     private final Runnable recheck = this::loadMissing;
+    private final Runnable expire = this::expireCode;
     private ExistingStudentEnrollmentRepository identity;
     private AndroidSyncPrefs prefs;
     private String subjectId, sessionId;
@@ -203,10 +204,13 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         request = null;
     }
 
-    private void load() {
+    void load() {
         if (closing || !allowed()) return;
         timer.removeCallbacks(poll);
-        if (sessionId != null && SystemClock.elapsedRealtime() >= rotateAt) hideSession();
+        timer.removeCallbacks(expire);
+        long usable = acceptedUntil() - SystemClock.elapsedRealtime();
+        if (sessionId != null && usable <= 0) hideSession();
+        else if (card.getVisibility() == View.VISIBLE) timer.postDelayed(expire, usable);
         if (request != null) { request.cancel(); request = null; }
         retry.setVisibility(View.GONE);
         if (card.getVisibility() != View.VISIBLE) status.setText("Đang tải mã QR…");
@@ -217,6 +221,11 @@ public final class QrAttendanceActivity extends AppCompatActivity {
             request = null;
             if ("QR_CLOSED".equals(error)) {
                 done(QrApi.message(error, attempts));
+            } else if (("NETWORK".equals(error) || "SERVICE_UNAVAILABLE".equals(error))
+                    && card.getVisibility() == View.VISIBLE) {
+                // Mã đang hiện vẫn quét được, nên giữ nguyên trong lúc thử lại.
+                status.setText("Mất kết nối máy chủ. Đang thử lại…");
+                timer.postDelayed(poll, 3000);
             } else if (error != null) {
                 failed(QrApi.message(error, attempts));
                 if (sessionId != null && ("NETWORK".equals(error) || "SERVICE_UNAVAILABLE".equals(error)))
@@ -244,8 +253,25 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         }
     }
 
+    /** Máy chủ nhận mã của chu kỳ hiện tại và chu kỳ liền trước; chừa 2 giây cho việc gửi mã. */
+    private long acceptedUntil() { return rotateAt + Math.max(0, period - 2) * 1000L; }
+
+    private void expireCode() {
+        hideSession();
+        status.setText("Đang tải mã QR…");
+    }
+
+    /** Tăng sáng khi hiện mã để điện thoại sinh viên dễ đọc, rồi trả lại mức sáng của máy. */
+    private void brightness(float value) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        if (window.screenBrightness == value) return;
+        window.screenBrightness = value;
+        getWindow().setAttributes(window);
+    }
+
     private void hideSession() {
         card.setVisibility(View.GONE);
+        brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
         missingVersion++;
         timer.removeCallbacks(recheck);
         recent = null;
@@ -350,6 +376,8 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         }
         status.setText("");
         card.setVisibility(View.VISIBLE);
+        timer.removeCallbacks(expire);
+        brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL);
         title.setText(data.optString("subject_name"));
         count.setText(data.optInt("checked_in") + "/" + data.optInt("enrolled") + " sinh viên đã điểm danh");
         recent = data.optJSONArray("recent");

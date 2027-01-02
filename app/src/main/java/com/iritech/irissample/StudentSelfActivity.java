@@ -126,8 +126,6 @@ public class StudentSelfActivity extends AppCompatActivity {
         findViewById(R.id.studentNavCourses).setOnClickListener(v -> open(COURSES));
         View navQr = findViewById(R.id.studentNavScanQr);
         if (navQr != null) navQr.setOnClickListener(v -> scan());
-        View navHistory = findViewById(R.id.studentNavHistory);
-        if (navHistory != null) navHistory.setOnClickListener(v -> openHistory(null, null));
         findViewById(R.id.studentNavMe).setOnClickListener(v -> open(ME));
         if (state == null && getIntent().getBooleanExtra("open_qr_scan", false)) {
             content.post(this::scan);
@@ -204,10 +202,9 @@ public class StudentSelfActivity extends AppCompatActivity {
         content.removeCallbacks(refreshHome);
         cancelCalls();
         int generation = ++requestGeneration;
-        FeatureUi.markActiveNav(this, form == HISTORY ? R.id.studentNavHistory
-                        : page == HOME ? R.id.studentNavHome
+        FeatureUi.markActiveNav(this, page == HOME ? R.id.studentNavHome
                         : page == COURSES ? R.id.studentNavCourses : R.id.studentNavMe,
-                R.id.studentNavHome, R.id.studentNavCourses, R.id.studentNavHistory, R.id.studentNavMe);
+                R.id.studentNavHome, R.id.studentNavCourses, R.id.studentNavMe);
         chrome();
         clearContent();
         if (form == PASSWORD_FORM || form == NO_FORM && page == ME) {
@@ -256,7 +253,7 @@ public class StudentSelfActivity extends AppCompatActivity {
                 body.total = body.items.size();
                 StudentSelfCache.saveCourses(this, session.studentId, body);
                 NextClassWidget.studentSignedIn(this, session.studentId);
-                home(body, generation);
+                home(body, generation, false);
                 scheduleHomeRefresh();
             } else {
                 StudentSelfApi.CoursePage cachedAll = new StudentSelfApi.CoursePage();
@@ -324,7 +321,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(), 0);
     }
 
-    private void home(StudentSelfApi.CoursePage body, int generation) {
+    private void home(StudentSelfApi.CoursePage body, int generation, boolean offlineFallback) {
         View home = LayoutInflater.from(this).inflate(R.layout.view_student_home, this.content, false);
         set(home, R.id.studentHomeGreeting, getString(R.string.hello_user, new Object[]{blank(this.session.fullName) ? getString(R.string.student_role) : this.session.fullName.trim()}));
         set(home, R.id.studentHomeCourses, body.total != null && body.total >= body.items.size()
@@ -338,35 +335,32 @@ public class StudentSelfActivity extends AppCompatActivity {
         renderSchedule(home);
         this.content.addView(home);
         LinearLayout recent = home.findViewById(R.id.studentHomeRecent);
+        if (offlineFallback) {
+            StudentSelfApi.Summary cachedSummary = StudentSelfCache.loadSummary(this, session.studentId);
+            if (cachedSummary != null) {
+                try {
+                    validateSummary(cachedSummary);
+                    applyHomeSummary(home, recent, cachedSummary);
+                } catch (RuntimeException ignored) { }
+            }
+            StudentSelfApi.HistoryPage cachedHistory = StudentSelfCache.loadHistory(this, session.studentId);
+            if (cachedHistory != null && cachedHistory.items != null) {
+                try {
+                    applyHomeHistory(home, recent, cachedHistory);
+                } catch (RuntimeException ignored) { }
+            }
+            return;
+        }
         extra(api.summary(), generation, summary -> {
             validateSummary(summary);
             StudentSelfCache.saveSummary(this, session.studentId, summary);
             applyHomeSummary(home, recent, summary);
-        }, () -> {
-            StudentSelfApi.Summary cached = StudentSelfCache.loadSummary(this, session.studentId);
-            if (cached != null) {
-                try {
-                    validateSummary(cached);
-                    applyHomeSummary(home, recent, cached);
-                    return;
-                } catch (RuntimeException ignored) { }
-            }
-            retryRow(recent, "Chưa tải được thống kê chuyên cần");
-        });
+        }, () -> retryRow(recent, "Chưa tải được thống kê chuyên cần"));
         extra(api.history(0, null), generation, history -> {
             if (history.items == null) throw new IllegalStateException();
             StudentSelfCache.saveHistory(this, session.studentId, history);
             applyHomeHistory(home, recent, history);
-        }, () -> {
-            StudentSelfApi.HistoryPage cached = StudentSelfCache.loadHistory(this, session.studentId);
-            if (cached != null && cached.items != null) {
-                try {
-                    applyHomeHistory(home, recent, cached);
-                    return;
-                } catch (RuntimeException ignored) { }
-            }
-            retryRow(recent, "Chưa tải được lịch sử điểm danh");
-        });
+        }, () -> retryRow(recent, "Chưa tải được lịch sử điểm danh"));
     }
 
     private void applyHomeSummary(View home, LinearLayout recent, StudentSelfApi.Summary summary) {
@@ -424,7 +418,7 @@ public class StudentSelfActivity extends AppCompatActivity {
                 : "Đang xem bản lưu offline (cập nhật lúc " + at + ") • Bấm để tải lại";
         row(content, R.drawable.ic_warning_note, "Chế độ ngoại tuyến", label, this::load);
         if (page == HOME) {
-            home(cached, generation);
+            home(cached, generation, true);
             scheduleHomeRefresh();
         } else {
             courses(cached, generation);

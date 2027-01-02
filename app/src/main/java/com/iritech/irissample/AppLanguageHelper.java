@@ -12,7 +12,7 @@ import androidx.core.os.LocaleListCompat;
  */
 final class AppLanguageHelper {
     static final String LANG_VI = "vi";
-    static final String LANG_EN = "en";
+    static final String LANG_EN = "en-GB";
 
     private AppLanguageHelper() {}
 

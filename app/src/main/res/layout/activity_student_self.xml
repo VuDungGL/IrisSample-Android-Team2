@@ -36,32 +36,26 @@
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
     <LinearLayout android:id="@+id/studentSelfNav" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="horizontal"
-        android:gravity="bottom" android:clipChildren="false" android:clipToPadding="false"
+        android:gravity="center_vertical" android:clipChildren="false" android:clipToPadding="false"
         android:background="@color/home_surface">
         <TextView android:id="@+id/studentNavHome" style="@style/AppNavItem"
             app:drawableTopCompat="@drawable/ic_home" android:text="@string/nav_home" />
         <TextView android:id="@+id/studentNavCourses" style="@style/AppNavItem"
             app:drawableTopCompat="@drawable/ic_modern_course" android:text="@string/modern_courses" />
-        <LinearLayout android:id="@+id/studentNavScanQr"
-            android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical"
-            android:gravity="center" android:paddingTop="2dp" android:paddingBottom="6dp"
+        <FrameLayout android:id="@+id/studentNavScanQr"
+            android:layout_width="56dp" android:layout_height="56dp"
+            android:padding="4dp"
             android:clickable="true" android:focusable="true"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Quét QR điểm danh">
             <FrameLayout android:layout_width="48dp" android:layout_height="48dp"
+                android:layout_gravity="center"
                 android:background="@drawable/bg_student_qr_fab" android:elevation="4dp">
                 <ImageView android:layout_width="24dp" android:layout_height="24dp"
                     android:layout_gravity="center" android:contentDescription="@null"
                     app:srcCompat="@drawable/ic_student_qr" app:tint="#FFFFFF" />
             </FrameLayout>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" android:text="Quét QR"
-                android:textSize="11sp" android:textStyle="bold"
-                android:textColor="@color/colorPrimary" android:maxLines="1" />
-        </LinearLayout>
-        <TextView android:id="@+id/studentNavHistory" style="@style/AppNavItem"
-            app:drawableTopCompat="@drawable/ic_modern_check" android:text="@string/row_history" />
+        </FrameLayout>
         <TextView android:id="@+id/studentNavMe" style="@style/AppNavItem"
             app:drawableTopCompat="@drawable/ic_modern_people" android:text="@string/nav_me" />
     </LinearLayout>

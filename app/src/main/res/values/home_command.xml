@@ -81,4 +81,6 @@
     <string name="hint_openserver">Thiết lập kết nối</string>
     <string name="row_students">Sinh viên</string>
     <string name="row_history">Lịch sử điểm danh</string>
+    <string name="invitation_overview">Tài khoản sinh viên</string>
+    <string name="invitation_overview_hint">Kiểm tra tài khoản và thư mời đăng nhập</string>
 </resources>

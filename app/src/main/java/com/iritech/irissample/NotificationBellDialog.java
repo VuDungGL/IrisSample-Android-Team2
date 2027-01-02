@@ -11,7 +11,6 @@ import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -33,15 +32,6 @@ final class NotificationBellDialog {
         List<AppNotificationStore.NotificationItem> all =
                 AppNotificationStore.listForRecipient(activity, recipientKey);
         int unread = AppNotificationStore.unreadCount(activity, recipientKey);
-        long nowMs = System.currentTimeMillis();
-
-        List<AppNotificationStore.NotificationItem> today = new ArrayList<>();
-        List<AppNotificationStore.NotificationItem> earlier = new ArrayList<>();
-        for (AppNotificationStore.NotificationItem item : all) {
-            if (AppNotificationStore.isTodayVietnam(item.createdAtMs, nowMs)) today.add(item);
-            else earlier.add(item);
-        }
-
         ScrollView scroll = new ScrollView(activity);
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -63,29 +53,43 @@ final class NotificationBellDialog {
 
         AlertDialog dialog = builder.create();
 
-        if (all.isEmpty()) {
-            TextView empty = new TextView(activity);
-            empty.setText("Chưa có thông báo nào.");
-            empty.setTextSize(14f);
-            empty.setTextColor(ContextCompat.getColor(activity, R.color.home_muted));
-            empty.setPadding(0, FeatureUi.dp(activity, 12), 0, FeatureUi.dp(activity, 12));
-            container.addView(empty);
-        } else {
-            if (!today.isEmpty()) {
-                addSectionHeader(activity, container, "Hôm nay");
-                for (AppNotificationStore.NotificationItem item : today) {
-                    addRow(activity, container, item, recipientKey, dialog, onBadgeChanged, onOpen);
+        FilterChips filter = new FilterChips(activity, null);
+        container.addView(filter);
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        container.addView(rows);
+        String[] labels = {"Tất cả", "Chưa đọc", "Đã đọc", "Yêu cầu duyệt", "Kết quả duyệt"};
+        FilterChips.OnPick pick = new FilterChips.OnPick() {
+            @Override public void onPick(int index) {
+                filter.show(labels, index, this);
+                rows.removeAllViews();
+                long now = System.currentTimeMillis();
+                for (boolean today : new boolean[]{true, false}) {
+                    boolean header = false;
+                    for (AppNotificationStore.NotificationItem item : all) {
+                        if (!matches(item, index) || AppNotificationStore.isTodayVietnam(item.createdAtMs, now) != today)
+                            continue;
+                        if (!header) addSectionHeader(activity, rows, today ? "Hôm nay" : "Trước đó");
+                        header = true;
+                        addRow(activity, rows, item, recipientKey, dialog, onBadgeChanged, onOpen);
+                    }
                 }
+                if (rows.getChildCount() == 0) FeatureUi.text(rows, all.isEmpty()
+                        ? "Chưa có thông báo nào." : "Không có thông báo phù hợp.");
             }
-            if (!earlier.isEmpty()) {
-                addSectionHeader(activity, container, "Trước đó");
-                for (AppNotificationStore.NotificationItem item : earlier) {
-                    addRow(activity, container, item, recipientKey, dialog, onBadgeChanged, onOpen);
-                }
-            }
-        }
-
+        };
+        pick.onPick(0);
         dialog.show();
+    }
+
+    static boolean matches(AppNotificationStore.NotificationItem item, int index) {
+        switch (index) {
+            case 1: return !item.read;
+            case 2: return item.read;
+            case 3: return AppNotificationStore.TYPE_FACE_REQUEST.equals(item.type);
+            case 4: return AppNotificationStore.TYPE_FACE_STATUS.equals(item.type);
+            default: return true;
+        }
     }
 
     private static void addSectionHeader(Activity activity, LinearLayout parent, String label) {

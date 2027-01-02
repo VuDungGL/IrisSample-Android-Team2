@@ -448,10 +448,34 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         if (id == R.id.action_report_export) showExportModeDialog();
         else if (id == R.id.action_report_pdf) pickPdfFile();
         else if (id == R.id.action_report_email) showEmailPage(true);
+        else if (id == R.id.action_adjustment_history) showAdjustments();
         else if (id == R.id.action_sessions)
             AbsenceDialogs.sessions(this, currentSubjectId, this::applyFilterAndRefresh);
         else return super.onOptionsItemSelected(item);
         return true;
+    }
+
+    private void showAdjustments() {
+        if (!ensureReportAccess()) return;
+        StringBuilder lines = new StringBuilder();
+        java.text.DateFormat format = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.ROOT);
+        String sql = "SELECT created_at,day,student_id,reason FROM local_attendance_excused WHERE subject_id=? "
+                + "UNION ALL SELECT created_at,day,NULL,NULL FROM local_attendance_ignored_days WHERE subject_id=? "
+                + "ORDER BY created_at DESC LIMIT 100";
+        try (Cursor rows = dbHelper.getReadableDatabase().rawQuery(sql, new String[]{currentSubjectId, currentSubjectId})) {
+            while (rows.moveToNext()) {
+                if (lines.length() > 0) lines.append("\n\n");
+                String day = rows.getString(1);
+                if (day.matches("[0-9]{8}")) day = day.substring(6) + "/" + day.substring(4,6) + "/" + day.substring(0,4);
+                lines.append(format.format(new java.util.Date(rows.getLong(0)))).append(" · Buổi ").append(day)
+                        .append("\n").append(rows.isNull(2) ? "Bỏ qua buổi học" : "Nghỉ có phép · " + rows.getString(2)
+                                + " · " + rows.getString(3));
+            }
+        }
+        new AlertDialog.Builder(this).setTitle("Điều chỉnh trên máy")
+                .setMessage(lines.length() == 0 ? "Chưa có điều chỉnh nào đang áp dụng."
+                        : "Tối đa 100 điều chỉnh gần nhất còn hiệu lực\n\n" + lines)
+                .setPositiveButton(android.R.string.ok, null).show();
     }
 
     private void setupSubTabs() {

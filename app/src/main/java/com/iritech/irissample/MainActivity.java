@@ -217,12 +217,20 @@ public class MainActivity extends AppCompatActivity {
                 String text = snapshot.current.ids.size() + " môn đang diễn ra · "
                         + snapshot.current.students.size() + " SV đang học (đã điểm danh trong ca)"
                         + (snapshot.global ? " / " + snapshot.totalStudents + " SV toàn trường" : "");
+                if (snapshot.global) text += " · " + snapshot.instructors + " giảng viên";
                 if (snapshot.online) {
-                    text += "\nDữ liệu trên máy · " + (snapshot.lastSync <= 0 ? "Chưa đồng bộ"
+                    text += "\n" + LiveClassDialog.connection(this) + " · Dữ liệu trên máy · " + (snapshot.lastSync <= 0 ? "Chưa đồng bộ"
                             : "Đồng bộ lúc " + android.text.format.DateFormat.format("HH:mm dd/MM/yyyy", snapshot.lastSync));
                     if (snapshot.sessions == null) text += "\nChưa tải được thống kê phiên từ máy chủ";
                 }
-                stats.setText(text);
+                if (!snapshot.online) text += "\nChế độ cục bộ";
+                stats.setText(text + "\nXem chi tiết ca học  ›");
+                stats.setOnClickListener(v -> {
+                    if (dashboard.state().getValue() == snapshot && dashboard.canShow(snapshot))
+                        LiveClassDialog.show(this, snapshot.current, dashboard::refresh);
+                });
+            } else {
+                stats.setOnClickListener(null);
             }
             HomeAttention.show(this, findViewById(R.id.homeAttention), snapshot, this::openMenuActivity,
                     () -> dashboard.refresh());
@@ -296,6 +304,10 @@ public class MainActivity extends AppCompatActivity {
         showDemoButton();
 
         cardQuanLyAdmin.setOnClickListener(v -> authenticateDeviceLockForAdminManagement());
+        findViewById(R.id.homeInvitations).setOnClickListener(v -> {
+            if (AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null))
+                openMenuActivity(StudentInvitationActivity.intent(this));
+        });
         bindManagement();
 
         // Mock Checkin Card - chỉ hiện khi Mock Mode bật
@@ -449,6 +461,10 @@ public class MainActivity extends AppCompatActivity {
     private void bindManagement() {
 
         boolean global = "SUPER_ADMIN".equals(currentUserRole);
+        findViewById(R.id.homeInvitations).setVisibility(global
+                && new com.iritech.irissample.sync.data.AndroidSyncPrefs(this).isServerMode()
+                && AccessPolicy.can(dbHelper,
+                AccessPolicy.Action.ADMIN_MANAGE, null) ? View.VISIBLE : View.GONE);
         cardQuanLyAdmin.setVisibility(global && AccessPolicy.can(dbHelper, AccessPolicy.Action.ADMIN_MANAGE, null)
                 ? View.VISIBLE : View.GONE);
         cardSinhVien.setVisibility(AccessPolicy.can(dbHelper, AccessPolicy.Action.STUDENT_GLOBAL_VIEW, null)
@@ -1260,7 +1276,12 @@ public class MainActivity extends AppCompatActivity {
             if (AppNotificationStore.TYPE_FACE_REQUEST.equals(item.type)
                     && item.subjectId != null
                     && TermApi.allowed(this, item.subjectId, false)) {
-                openMenuActivity(TermApi.intent(this, item.subjectId, false));
+                Intent target = TermApi.intent(this, item.subjectId, false);
+                if (item.eventId.startsWith("face_req:") && item.eventId.length() > 9)
+                    target.putExtra(FaceReviewActivity.EXTRA_REQUEST, item.eventId.substring(9));
+                openMenuActivity(target);
+            } else {
+                AppNotice.makeText(this, "Yêu cầu không còn khả dụng. Hãy tải lại danh sách.", Toast.LENGTH_SHORT).show();
             }
         });
     }

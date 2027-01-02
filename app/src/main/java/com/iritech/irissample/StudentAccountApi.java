@@ -1,5 +1,7 @@
 package com.iritech.irissample;
 
+import com.google.gson.JsonObject;
+
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -8,6 +10,7 @@ import retrofit2.http.POST;
 import retrofit2.http.Path;
 
 interface StudentAccountApi {
+    @POST("api/v1/email/account-notification") Call<JsonObject> notifyStudent(@Body JsonObject body);
     @GET("api/v1/students/{id}/account") Call<Result> status(@Path("id") String id);
     @POST("api/v1/students/{id}/account") Call<Result> provision(@Path("id") String id, @Body Credentials body);
     @POST("api/v1/students/{id}/account/reset-password") Call<Result> reset(@Path("id") String id, @Body Credentials body);
@@ -20,6 +23,9 @@ interface StudentAccountApi {
         final String status;
         Status(String status) { this.status = status; }
     }
-    class Result { Account account; }
+    class Result {
+        Account account;
+        com.google.gson.JsonElement invitation_status;
+    }
     class Account { String student_id, email, status; }
 }

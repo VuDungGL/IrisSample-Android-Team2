@@ -27,6 +27,10 @@ final class HomeAttention {
                     " sinh viên vắng quá " + AttendanceSummary.DANGER_PERCENT + "%",
                     id -> new Intent(activity, AttendanceWarningActivity.class)
                             .putExtra("subject_id", id).putExtra("USER_EMAIL", AccessPolicy.email()));
+            subjects(activity, rows, navigator, data.nearLimit, -1, R.drawable.ic_warning_note,
+                    " sinh viên sắp vượt ngưỡng vắng " + AttendanceSummary.DANGER_PERCENT + "%",
+                    id -> new Intent(activity, AttendanceWarningActivity.class)
+                            .putExtra("subject_id", id).putExtra("USER_EMAIL", AccessPolicy.email()));
             if (data.global) {
                 if (data.missingCount > 0) row(activity, rows, R.drawable.ic_modern_people,
                         data.missingCount + " sinh viên thiếu mẫu khuôn mặt trên máy", "Toàn trường",

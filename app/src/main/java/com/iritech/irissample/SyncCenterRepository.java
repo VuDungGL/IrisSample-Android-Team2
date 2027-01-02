@@ -35,16 +35,28 @@ final class SyncCenterRepository {
         }
     }
     static int count(SQLiteDatabase db,String sql){try(Cursor c=db.rawQuery(sql,null)){return c.moveToFirst()?c.getInt(0):0;}}
-    java.util.UUID sync(){
-        synchronized(DatabaseWriteLock.class){require();
+    UUID sync() {
+        synchronized (com.iritech.irissample.sync.worker.SyncWorkScheduler.class) {
+            synchronized (DatabaseWriteLock.class) {
+                require();
+                AndroidSyncPrefs prefs = new AndroidSyncPrefs(context);
+                if (!prefs.isServerMode() || prefs.getAuthToken().trim().isEmpty()) {
+                    throw new IllegalStateException();
+                }
+                // Chỉ thao tác thủ công mới đặt lại lượt thử cho các bản ghi lỗi.
+                new com.iritech.irissample.sync.data.SQLiteSyncRepository(context).retryFailedChanges();
+                return enqueue();
+            }
+        }
+    }
+    private UUID enqueue() {
             if(!new AndroidSyncPrefs(context).isServerMode())throw new IllegalStateException();
             return com.iritech.irissample.sync.worker.SyncWorkScheduler.triggerImmediateSync(context);
-        }
     }
     void autoSync(){
         synchronized(DatabaseWriteLock.class){require();if(!new AndroidSyncPrefs(context).isServerMode())return;
             long now=android.os.SystemClock.elapsedRealtime();if(lastAutomaticMs!=0&&now-lastAutomaticMs<10_000)return;
-            sync();lastAutomaticMs=now==0?1:now;
+            enqueue();lastAutomaticMs=now==0?1:now;
         }
     }
 }

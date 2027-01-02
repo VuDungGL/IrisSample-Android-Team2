@@ -27,7 +27,7 @@ final class DemoAttendanceStore extends SQLiteOpenHelper {
     boolean record(String studentId, String subjectId, String date, String time) {
         if (!allowed(subjectId) || !MockCheckinActivity.isValidCheckinTime(time)) return false;
         try (Cursor row = DatabaseHelper.getInstance(context).getReadableDatabase().rawQuery(
-                "SELECT 1 FROM enrollments e JOIN students s ON s.student_id=e.student_id WHERE s.deleted_at IS NULL AND e.student_id=? AND e.subject_id=?", new String[]{studentId, subjectId})) {
+                "SELECT 1 FROM enrollments e JOIN students s ON s.student_id=e.student_id WHERE s.deleted_at IS NULL AND e.enrollment_status='Enrolled' AND e.student_id=? AND e.subject_id=?", new String[]{studentId, subjectId})) {
             if (!row.moveToFirst()) return false;
         }
         ContentValues values = new ContentValues();

@@ -87,6 +87,7 @@ public class StudentSelfActivity extends AppCompatActivity {
         }
     };
     private final Map<String, StudentSelfApi.CourseSummary> attendance = new HashMap<>();
+    private boolean summaryLoaded;
     private String draftEmail, draftPhone;
     private EditText contactEmail, contactPhone;
     private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -319,38 +320,47 @@ public class StudentSelfActivity extends AppCompatActivity {
         homeView = home;
         renderSchedule(home);
         this.content.addView(home);
-        extra(this.api.summary(), generation, (summary) -> {
-            if (summary.items != null && this.session.studentId.equals(summary.student_id)) {
-                int total = 0;
-                boolean known = false;
-                boolean missing = false;
-
-                for (StudentSelfApi.CourseSummary item : summary.items) {
-                    if (item != null && item.present_count != null) {
-                        total += item.present_count;
-                        known = true;
-                    } else {
-                        missing = true;
-                    }
-                }
-
-                if (known) {
-                    set(home, R.id.studentHomePresent, total + (missing ? "+" : ""));
-                }
-
+        LinearLayout recent = home.findViewById(R.id.studentHomeRecent);
+        extra(api.summary(), generation, summary -> {
+            validateSummary(summary);
+            long total = 0;
+            for (StudentSelfApi.CourseSummary item : summary.items) total += item.present_count;
+            if (summary.items.isEmpty()) {
+                FeatureUi.text(recent, "Chưa có thống kê chuyên cần.");
+            } else {
+                set(home, R.id.studentHomePresent, String.valueOf(total));
             }
-        });
-        extra(this.api.history(0, null), generation, (history) -> {
-            if (history.items != null && !history.items.isEmpty()) {
-                LinearLayout recent = (LinearLayout)home.findViewById(R.id.studentHomeRecent);
-
-                for (int i = 0; i < history.items.size() && i < 3; ++i) {
-                    checkin(recent, (StudentSelfApi.History)history.items.get(i), false);
-                }
-
-                home.findViewById(R.id.studentHomeRecentTitle).setVisibility(recent.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        }, () -> retryRow(recent, "Chưa tải được thống kê chuyên cần"));
+        extra(api.history(0, null), generation, history -> {
+            if (history.items == null) throw new IllegalStateException();
+            if (history.items.isEmpty()) {
+                FeatureUi.text(recent, getString(R.string.self_empty_history));
+                return;
             }
-        });
+            int shown = 0;
+            for (StudentSelfApi.History item : history.items) {
+                if (item == null) continue;
+                checkin(recent, item, false);
+                if (++shown == 3) break;
+            }
+            if (shown == 0) throw new IllegalStateException();
+            home.findViewById(R.id.studentHomeRecentTitle).setVisibility(View.VISIBLE);
+        }, () -> retryRow(recent, "Chưa tải được lịch sử điểm danh"));
+    }
+
+    private void validateSummary(StudentSelfApi.Summary summary) {
+        if (summary.items == null || !session.studentId.equals(summary.student_id))
+            throw new IllegalStateException();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (StudentSelfApi.CourseSummary item : summary.items) {
+            if (item == null || blank(item.subject_id) || !ids.add(item.subject_id)
+                    || item.present_count == null || item.present_count < 0)
+                throw new IllegalStateException();
+        }
+    }
+
+    private void retryRow(LinearLayout parent, String title) {
+        row(parent, R.drawable.ic_warning_note, title, getString(R.string.student_self_retry), this::load);
     }
 
     private void renderSchedule(View home) {
@@ -497,6 +507,7 @@ public class StudentSelfActivity extends AppCompatActivity {
     private void courses(StudentSelfApi.CoursePage body, int generation) {
         this.coursePage = body;
         attendance.clear();
+        summaryLoaded = false;
         if (body.items.isEmpty()) {
             FeatureUi.text(this.content, getString(R.string.student_self_empty));
         } else {
@@ -521,17 +532,12 @@ public class StudentSelfActivity extends AppCompatActivity {
                 }
             });
             showCourses();
-            extra(this.api.summary(), generation, (summary) -> {
-                if (summary.items != null && this.session.studentId.equals(summary.student_id)) {
-                    for (StudentSelfApi.CourseSummary item : summary.items) {
-                        if (item != null && !blank(item.subject_id) && item.present_count != null) {
-                            attendance.put(item.subject_id, item);
-                        }
-                    }
-
-                    showCourses();
-                }
-            });
+            extra(api.summary(), generation, summary -> {
+                validateSummary(summary);
+                summaryLoaded = true;
+                for (StudentSelfApi.CourseSummary item : summary.items) attendance.put(item.subject_id, item);
+                showCourses();
+            }, () -> retryRow(content, "Chưa tải được thống kê chuyên cần"));
         }
 
         int firstControl = content.getChildCount();
@@ -612,17 +618,21 @@ public class StudentSelfActivity extends AppCompatActivity {
         set(card, R.id.studentCourseDates, !blank(course.semester_start_date) && !blank(course.semester_end_date) ? day(course.semester_start_date) + " – " + day(course.semester_end_date) : null);
         StudentSelfApi.CourseSummary summary = attendance.get(course.subject_id);
         Integer count = summary == null ? null : summary.present_count;
-        String label = count == null ? null : getString(R.string.student_self_present_count, count);
+        String label = count == null ? (summaryLoaded ? "Chưa có thống kê cho môn này" : null)
+                : getString(R.string.student_self_present_count, count);
         Double rate = summary == null ? null : summary.attendance_rate;
-        boolean hasRate = rate != null && rate >= 0 && rate <= 1;
-        if (count != null && (hasRate || summary.excused_count != null)) {
-            if (summary.absent_count != null) label += " · Vắng " + summary.absent_count + " buổi";
-            if (summary.excused_count != null && summary.excused_count > 0) {
+        boolean hasRate = validRate(rate);
+        if (summary != null && (hasRate || validRate(summary.absence_rate) || summary.excused_count != null)) {
+            if (summary.absent_count != null && summary.absent_count >= 0)
+                label += " · Vắng " + summary.absent_count + " buổi";
+            if (summary.excused_count != null && summary.excused_count > 0)
                 label += " · Có phép " + summary.excused_count + " buổi";
-                if (summary.absence_rate != null)
-                    label += String.format(new Locale("vi", "VN"), " · Vắng không phép %.1f%%", summary.absence_rate * 100);
-            }
             if (hasRate) label += String.format(new Locale("vi", "VN"), " · Có mặt %.1f%%", rate * 100);
+            if (validRate(summary.absence_rate)) {
+                label += String.format(new Locale("vi", "VN"), "\nVắng không phép %.1f%%", summary.absence_rate * 100);
+                String warning = absenceWarning(summary.absence_rate);
+                if (!warning.isEmpty()) label += "\n" + warning;
+            }
         }
         set(card, R.id.studentCoursePresent, label);
         IrisRing ring = (IrisRing)card.findViewById(R.id.studentCourseRing);
@@ -645,6 +655,20 @@ public class StudentSelfActivity extends AppCompatActivity {
         }
         card.findViewById(R.id.studentCourseHistory).setOnClickListener((v) -> openHistory(course.subject_id, name));
         return card;
+    }
+
+    private static boolean validRate(Double rate) {
+        return rate != null && rate >= 0 && rate <= 1;
+    }
+
+    // Use only the server's unexcused rate. Recorded and planned session totals can differ.
+    static String absenceWarning(Double rate) {
+        if (!validRate(rate)) return "";
+        if (rate > AttendanceSummary.DANGER_PERCENT / 100.0)
+            return "Đã vượt mức vắng " + AttendanceSummary.DANGER_PERCENT + "%. Hãy liên hệ giảng viên.";
+        if (rate >= AttendanceSummary.WARNING_PERCENT / 100.0)
+            return "Cảnh báo chuyên cần · Ngưỡng cảnh báo " + AttendanceSummary.DANGER_PERCENT + "%";
+        return "";
     }
 
     private void inkHead(View card, IrisRing ring, String subjectId, boolean now) {
@@ -703,21 +727,41 @@ public class StudentSelfActivity extends AppCompatActivity {
         }
 
         if (this.content.getChildCount() == before) {
+            if (!body.items.isEmpty()) throw new IllegalStateException();
             FeatureUi.text(this.content, getString(R.string.self_empty_history));
+            FeatureUi.text(content, "Nếu thiếu lượt điểm danh, hãy báo cho giảng viên mã môn, ngày và giờ học.");
         }
 
         pages(this.historyOffset, body.limit, body.has_more, (offset) -> this.historyOffset = offset);
     }
 
     private void checkin(LinearLayout parent, StudentSelfApi.History item, boolean oneSubject) {
-        if (item != null) {
-            String date = day(item.checkin_date);
-            if (oneSubject) {
-                row(parent, R.drawable.ic_modern_check, value(date), item.checkin_time, null);
-            } else {
-                row(parent, R.drawable.ic_modern_check, blank(item.subject_name) ? value(item.subject_id) : item.subject_name, value(date) + (blank(item.checkin_time) ? "" : " • " + item.checkin_time), null);
-            }
-        }
+        if (item == null) return;
+        String date = value(day(item.checkin_date));
+        String name = blank(item.subject_name) ? value(item.subject_id) : item.subject_name;
+        String hint = date + (blank(item.checkin_time) ? "" : " • " + item.checkin_time);
+        row(parent, R.drawable.ic_modern_check, oneSubject ? date : name,
+                oneSubject ? item.checkin_time : hint, () -> {
+                    if (StudentSession.current(this) != session) { requireLogin(R.string.student_self_expired); return; }
+                    String details = name + "\nMã môn: " + value(item.subject_id)
+                            + "\nNgày: " + date + "\nGiờ điểm danh: " + value(item.checkin_time)
+                            + (blank(item.checkin_method) ? "" : "\nHình thức: " + item.checkin_method)
+                            + "\n\nNếu thông tin chưa đúng, hãy gửi mã môn, ngày và giờ trên cho giảng viên để kiểm tra.";
+                    new AlertDialog.Builder(this).setTitle("Chi tiết điểm danh")
+                            .setMessage(details).setNeutralButton("Soạn thư đối soát", (dialog, which) -> {
+                                if (StudentSession.current(this) != session) { requireLogin(R.string.student_self_expired); return; }
+                                Intent draft = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+                                        .putExtra(Intent.EXTRA_SUBJECT, "Kiểm tra điểm danh môn " + value(item.subject_id))
+                                        .putExtra(Intent.EXTRA_TEXT, "Kính gửi thầy cô,\nEm xin nhờ kiểm tra điểm danh môn "
+                                                + name + " (" + value(item.subject_id) + ") ngày " + date
+                                                + ", giờ ghi nhận " + value(item.checkin_time) + ".\nLý do: ");
+                                try { startActivity(draft); }
+                                catch (android.content.ActivityNotFoundException unavailable) {
+                                    android.widget.Toast.makeText(this, "Chưa có ứng dụng email. Hãy liên hệ giảng viên.",
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            }).setPositiveButton(android.R.string.ok, null).show();
+                });
     }
 
     /** Dòng giống mục Tôi của giảng viên; không có thao tác thì bỏ mũi tên. */
@@ -791,7 +835,7 @@ public class StudentSelfActivity extends AppCompatActivity {
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton("Chụp lại", (dialog, which) -> captureFace()).show();
         bindRow(faceRow, R.drawable.ic_command_account, StudentFaceModel.TITLE,
-                status == StudentFaceModel.State.MISSING && faces.needsUpdate ? "Cần cập nhật ảnh khuôn mặt" : status.label,
+                faces.statusHint(status),
                 action);
         TextView title = faceRow.findViewById(R.id.studentRowTitle);
         title.setMaxLines(1);
@@ -1020,14 +1064,18 @@ public class StudentSelfActivity extends AppCompatActivity {
         });
     }
 
-    private <T> void extra(Call<T> call, int generation, Render<T> render) {
+    private <T> void extra(Call<T> call, int generation, Render<T> render, Runnable unavailable) {
         extras.add(call);
         call.enqueue(new Callback<T>() {
             @Override public void onResponse(@NonNull Call<T> request, @NonNull Response<T> response) {
-                if (!currentRequest(generation) || !response.isSuccessful() || response.body() == null) return;
-                try { render.show(response.body()); } catch (RuntimeException damagedRow) { /* Phần thêm hỏng thì bỏ qua. */ }
+                if (!currentRequest(generation)) return;
+                if (!response.isSuccessful() || response.body() == null) { unavailable.run(); return; }
+                try { render.show(response.body()); }
+                catch (IllegalStateException invalid) { unavailable.run(); }
             }
-            @Override public void onFailure(@NonNull Call<T> request, @NonNull Throwable ignored) { }
+            @Override public void onFailure(@NonNull Call<T> request, @NonNull Throwable ignored) {
+                if (currentRequest(generation)) unavailable.run();
+            }
         });
     }
 
@@ -1183,9 +1231,9 @@ public class StudentSelfActivity extends AppCompatActivity {
             body = "Bạn đã có thể tham gia điểm danh bằng khuôn mặt.";
             key = "face_status:" + session.studentId + ":APPROVED:" + System.currentTimeMillis() / 60000L;
         } else if (prev == StudentFaceModel.State.PENDING && status == StudentFaceModel.State.MISSING) {
-            title = "Yêu cầu khuôn mặt bị từ chối";
-            body = "Hãy vào mục Khuôn mặt điểm danh để chụp và gửi lại.";
-            key = "face_status:" + session.studentId + ":REJECTED:" + System.currentTimeMillis() / 60000L;
+            title = "Ảnh khuôn mặt không còn chờ duyệt";
+            body = "Mở mục Khuôn mặt điểm danh để gửi lại ảnh hoặc hỏi giảng viên về lý do.";
+            key = "face_status:" + session.studentId + ":MISSING:" + System.currentTimeMillis() / 60000L;
         } else if (status == StudentFaceModel.State.PENDING && prev == StudentFaceModel.State.SENDING) {
             title = "Đã gửi ảnh khuôn mặt";
             body = "Yêu cầu đang chờ giảng viên duyệt.";

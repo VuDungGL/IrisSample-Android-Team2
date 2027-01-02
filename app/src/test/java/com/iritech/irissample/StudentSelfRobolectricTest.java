@@ -408,6 +408,67 @@ public class StudentSelfRobolectricTest {
         assertShows("Vắng không phép 0,0%");
         assertHides("Có mặt 0,0%");
     }
+    @Test public void courseWarningUsesUnroundedServerAbsenceRateEvenWithoutExcuses() throws Exception {
+        assertEquals("", StudentSelfActivity.absenceWarning(null));
+        assertEquals("", StudentSelfActivity.absenceWarning(-0.01));
+        assertEquals("", StudentSelfActivity.absenceWarning(1.01));
+        assertEquals("", StudentSelfActivity.absenceWarning(0.14999));
+        assertTrue(StudentSelfActivity.absenceWarning(0.15).contains("Cảnh báo"));
+        assertTrue(StudentSelfActivity.absenceWarning(0.20).contains("Cảnh báo"));
+        assertTrue(StudentSelfActivity.absenceWarning(0.20001).contains("Đã vượt"));
+        summary = "{\"student_id\":\"S1\",\"items\":[{\"subject_id\":\"C1\",\"present_count\":3,"
+                + "\"excused_count\":0,\"absent_count\":1,\"absence_rate\":0.25}]}";
+        launchCourses();
+        assertShows("Vắng không phép 25,0%");
+        assertShows("Đã vượt mức vắng 20%");
+        assertShows("Chưa có thống kê cho môn này");
+    }
+
+    @Test public void failedExtrasOfferRetryAndEmptyExtrasHaveDistinctMessages() throws Exception {
+        summaryStatus = 503;
+        historyStatus = 503;
+        launch();
+        assertShows("Chưa tải được thống kê chuyên cần");
+        assertShows("Chưa tải được lịch sử điểm danh");
+        assertHides(activity.getString(R.string.self_empty_history));
+        summaryStatus = 200;
+        historyStatus = 200;
+        summary = "{\"student_id\":\"S1\",\"items\":[]}";
+        empty = true;
+        ViewGroup recent = activity.findViewById(R.id.studentHomeRecent);
+        assertTrue(recent.getChildAt(0).performClick());
+        await();
+        assertShows("Chưa có thống kê chuyên cần.");
+        assertShows(R.string.self_empty_history);
+        assertHides("Chưa tải được");
+        assertEquals(0, posts() + patches());
+    }
+
+    @Test public void historyRowOpensRecordedDetailsAndCorrectionGuidanceWithoutWriting() throws Exception {
+        launch();
+        openHistory();
+        ViewGroup rows = activity.findViewById(R.id.studentSelfContent);
+        assertTrue(rows.getChildAt(0).performClick());
+        AlertDialog detail = (AlertDialog) ShadowDialog.getLatestDialog();
+        TextView message = detail.findViewById(android.R.id.message);
+        String text = message.getText().toString();
+        for (String expected : new String[]{"C1", "03/12/2026", "08:01", "giảng viên"})
+            assertTrue(text.contains(expected));
+        detail.dismiss();
+        assertEquals(0, posts() + patches());
+    }
+
+    @Test public void missingAfterPendingDoesNotClaimRejectionAndLaterApprovalClearsHint() {
+        StudentFaceModel model = new StudentFaceModel();
+        model.apply(true, 202, "{\"pending\":true}");
+        model.apply(false, 200, "{\"registered\":false,\"pending\":false}");
+        String hint = model.statusHint(model.state.getValue());
+        assertTrue(hint.contains("không còn chờ duyệt"));
+        assertFalse(hint.contains("từ chối"));
+        model.apply(false, 200, "{\"registered\":true,\"pending\":false}");
+        assertEquals(StudentFaceModel.State.REGISTERED.label, model.statusHint(model.state.getValue()));
+    }
+
     @Test public void missingProfileValuesSayNotUpdated() throws Exception {
         details = "\"class_name\":null,\"login_email\":\"student@example.invalid\",\"email\":null,\"phone\":\"  \"";
         launch(); openProfile(); assertProfile();

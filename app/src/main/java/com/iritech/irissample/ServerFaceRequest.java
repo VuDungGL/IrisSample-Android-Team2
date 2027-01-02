@@ -173,6 +173,9 @@ public final class ServerFaceRequest extends AndroidViewModel {
 
     void register(String id, String name, String email, String phone, String subjectId, String password,
                   String dob, File photo) {
+        InvitationHistory history = new InvitationHistory(getApplication());
+        ExistingStudentEnrollmentRepository owner = new ExistingStudentEnrollmentRepository(
+                getApplication(), null, ExistingStudentEnrollmentRepository.identity(getApplication()));
         this.<JsonObject>submit(photo, false,
                 (repository, callback) -> repository.registerStudentOnline(
                         id, name, email, phone, subjectId, password, dob, photo, callback),
@@ -189,15 +192,30 @@ public final class ServerFaceRequest extends AndroidViewModel {
                             ? null : INVALID_RESPONSE;
                 }, null, response -> {
                     String feedback = StudentInvitation.message(response);
-                    if (!REGISTRATION_SUCCESS.equals(feedback)) return new State(Phase.SUCCESS, feedback);
-                    if (email == null || email.trim().isEmpty()) return new State(Phase.SUCCESS, StudentInvitation.NO_EMAIL);
-                    if (!StudentDobPassword.isValidDob(dob)) return new State(Phase.SUCCESS, StudentInvitation.NO_DOB);
-                    if (!AccessPolicy.can(DatabaseHelper.getInstance(getApplication()), AccessPolicy.Action.ADMIN_MANAGE, null))
-                        return new State(Phase.SUCCESS, StudentInvitation.UNCONFIRMED);
-                    // Legacy servers need a separate call. Keep it with the request across rotation.
-                    State result = new State(Phase.SUCCESS, StudentInvitation.PENDING);
-                    result.afterRegistration = () -> StudentDobPassword.provisionAndEmail(
-                            getApplication(), id, name, email, dob);
+                    InvitationHistory.Mail status = InvitationHistory.registration(response);
+                    if (REGISTRATION_SUCCESS.equals(feedback)) {
+                        if (email == null || email.trim().isEmpty()) {
+                            feedback = StudentInvitation.NO_EMAIL;
+                            status = InvitationHistory.Mail.NO_EMAIL;
+                        } else if (!StudentDobPassword.isValidDob(dob)) {
+                            feedback = StudentInvitation.NO_DOB;
+                            status = InvitationHistory.Mail.NO_DOB;
+                        } else {
+                            feedback = AccessPolicy.can(DatabaseHelper.getInstance(getApplication()),
+                                    AccessPolicy.Action.ADMIN_MANAGE, null)
+                                    ? StudentInvitation.PENDING : StudentInvitation.UNCONFIRMED;
+                        }
+                    }
+                    State result = new State(Phase.SUCCESS, feedback);
+                    InvitationHistory.Mail observed = status;
+                    boolean legacy = StudentInvitation.PENDING.equals(feedback);
+                    // Run only after the server response and original session have been validated.
+                    result.afterRegistration = () -> {
+                        if (!owner.sameIdentity()) return;
+                        history.mail(id, observed);
+                        history.account(id, null);
+                        if (legacy) StudentDobPassword.provisionAndEmail(getApplication(), id, name, email, dob);
+                    };
                     return result;
                 });
     }

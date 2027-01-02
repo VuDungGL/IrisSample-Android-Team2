@@ -209,7 +209,7 @@ public class MockCheckinActivity extends AppCompatActivity {
                       " FROM " + DatabaseHelper.TABLE_STUDENTS + " s " +
                       "INNER JOIN " + DatabaseHelper.TABLE_ENROLLMENTS + " e " +
                       "ON s." + DatabaseHelper.COL_STUDENT_ID + " = e." + DatabaseHelper.COL_STUDENT_ID + 
-                      " WHERE s.deleted_at IS NULL AND e." + DatabaseHelper.COL_SUBJECT_ID + " = ?";
+                      " WHERE s.deleted_at IS NULL AND e.enrollment_status='Enrolled' AND e." + DatabaseHelper.COL_SUBJECT_ID + " = ?";
         
         Cursor cursor = db.rawQuery(query, new String[]{selectedSubjectId});
         

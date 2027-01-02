@@ -33,6 +33,7 @@ import okhttp3.Call;
 
 /** Only explicit choices, keyed by the particular submission, survive a rotation. */
 public class FaceReviewActivity extends AppCompatActivity {
+    static final String EXTRA_REQUEST = "focus_face_request";
     private static final int PAGE_SIZE = 8;
     private static final String REQUESTS = "face-requests";
 
@@ -41,6 +42,21 @@ public class FaceReviewActivity extends AppCompatActivity {
         final MutableLiveData<Boolean> changed = new MutableLiveData<>();
         final Set<String> selected = new HashSet<>();
         JSONArray items;
+        String focus;
+        boolean focusInitialized;
+
+        void focusRequest() {
+            if (focus == null || items == null) return;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject row = items.optJSONObject(i);
+                if (row != null && focus.equals(row.optString("request_id").trim())) {
+                    start = i - i % PAGE_SIZE;
+                    return;
+                }
+            }
+            notice = "Yêu cầu này không còn trong danh sách chờ duyệt.";
+            focus = null;
+        }
         Call request;
         int start;
         boolean busy;
@@ -60,6 +76,7 @@ public class FaceReviewActivity extends AppCompatActivity {
 
         void send(Context app, String subject, JSONObject decision) {
             if (busy || revision != AccessPolicy.sessionRevision()) return;
+            if (decision != null) focus = null;
             busy = true;
             selected.clear();
             items = null;
@@ -84,6 +101,7 @@ public class FaceReviewActivity extends AppCompatActivity {
                     return;
                 } else {
                     items = data.optJSONArray("items");
+                    focusRequest();
                     if (items == null) notice = (notice.isEmpty() ? "" : notice + "\n")
                             + TermApi.message("INVALID_RESPONSE");
                 }
@@ -148,6 +166,10 @@ public class FaceReviewActivity extends AppCompatActivity {
         review = new ViewModelProvider(this).get(Review.class);
         if (!current()) return;
         subject = getIntent().getStringExtra("subject_id");
+        if (!review.focusInitialized) {
+            review.focusInitialized = true;
+            review.focus = getIntent().getStringExtra(EXTRA_REQUEST);
+        }
         body = FeatureUi.screen(this, "Duyệt khuôn mặt");
         // Keep both decisions in reach while comparing pictures further down.
         LinearLayout root = (LinearLayout) body.getParent().getParent();
@@ -238,6 +260,18 @@ public class FaceReviewActivity extends AppCompatActivity {
                 "Hãy kiểm tra ảnh gửi có đúng là sinh viên này trước khi chọn và duyệt."));
         actions.setVisibility(View.VISIBLE);
         int end = Math.min(review.items.length(), review.start + PAGE_SIZE);
+        // Show the requested card first, without approving or selecting it.
+        if (review.focus != null) {
+            for (int i = review.start; i < end; i++) {
+                JSONObject row = review.items.optJSONObject(i);
+                if (row != null && review.focus.equals(row.optString("request_id").trim())
+                        && !row.isNull("student_id") && !row.optString("student_id").trim().isEmpty()) {
+                    FeatureUi.heading(FeatureUi.text(body, "Yêu cầu từ thông báo"));
+                    addStudent(row);
+                    break;
+                }
+            }
+        }
         for (int i = review.start; i < end; i++) {
             JSONObject row = review.items.optJSONObject(i);
             if (row == null || row.isNull("request_id") || row.isNull("student_id")
@@ -245,7 +279,7 @@ public class FaceReviewActivity extends AppCompatActivity {
                 FeatureUi.text(body, "Yêu cầu thiếu thông tin. Hãy tải lại danh sách.");
                 continue;
             }
-            addStudent(row);
+            if (!row.optString("request_id").trim().equals(review.focus)) addStudent(row);
         }
         updateButtons();
         if (review.items.length() > PAGE_SIZE) {

@@ -27,7 +27,7 @@
  <string name="sync_center_online">Mạng: đã kết nối</string>
  <string name="sync_center_offline">Mạng: chưa kết nối — dữ liệu tiếp tục được giữ trong hàng đợi</string>
  <string name="sync_center_now">Đồng bộ ngay</string>
- <string name="sync_center_queued">Đã xếp lịch đồng bộ. WorkManager sẽ chờ có mạng; chỉ giảm số đếm sau khi máy chủ xác nhận.</string>
+ <string name="sync_center_queued">Đã xếp lịch. Nếu mất mạng, dữ liệu vẫn trên máy và sẽ gửi khi có mạng.</string>
  <string name="sync_center_error">Chưa đọc được trạng thái đồng bộ. Dữ liệu không bị xóa.</string>
  <string name="sync_center_history">Các lượt đồng bộ gần đây</string>
  <string name="sync_center_no_history">Chưa ghi nhận lượt đồng bộ nào kể từ khi có Trung tâm đồng bộ.</string>
@@ -41,4 +41,9 @@
  <string name="sync_center_result_more">Còn dữ liệu đang chờ</string>
  <string name="sync_center_result_skip">Đã bỏ qua lượt đồng bộ</string>
  <string name="sync_center_result_error">Chưa hoàn tất — cần kiểm tra</string>
+ <string name="sync_center_retry">Thử đồng bộ lại</string>
+ <string name="sync_center_backoff">Chưa gửi xong. Dữ liệu vẫn trên máy và sẽ tự gửi lại.</string>
+ <string name="sync_center_preparing">Đang chuẩn bị đồng bộ…</string>
+ <string name="sync_center_failed">Chưa đồng bộ xong. Kiểm tra kết nối và thử lại.</string>
+ <string name="sync_center_finished">Đã kết thúc lượt đồng bộ. Kiểm tra số bản ghi còn chờ bên dưới.</string>
 </resources>

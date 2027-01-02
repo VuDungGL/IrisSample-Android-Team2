@@ -58,8 +58,8 @@
 - **Đồng bộ 2 chiều tin cậy & Offline-first:**
   - Change Data Capture (CDC) bằng SQLite Triggers ghi nhận thay đổi vào `sync_outbox`, chống lặp bằng cờ `is_suppressed`, phân trang Push/Pull, three-way merge cho lịch chuyên cần và cache cục bộ cho màn Sinh viên khi mất mạng.
 - **Báo cáo, CSV/PDF & Giao diện:**
-  - Nhập/xuất CSV, xuất bảng điểm danh **PDF có chỗ ký**, thống kê chuyên cần bằng **PieChart + BarChart xu hướng theo buổi**, vuốt trái/phải đổi *Vắng mặt ↔ Vắng có phép* kèm *Hoàn tác (Undo)*, gửi email báo cáo tự động sau buổi học.
-  - Hỗ trợ **Dark Mode** (`values-night`), phóng to chữ lên đến `1.4x` trên màn hình hẹp và hướng dẫn trực quan theo từng vai trò.
+  - Nhập/xuất CSV, xuất bảng điểm danh **PDF có chỗ ký kèm cột điểm chuyên cần thang 10 cấu hình theo môn** (`AttendanceScorePolicy`), thống kê chuyên cần bằng **PieChart + BarChart xu hướng theo buổi**, vuốt trái/phải đổi *Vắng mặt ↔ Vắng có phép* kèm *Hoàn tác (Undo)*, gửi email báo cáo tự động sau buổi học.
+  - Hỗ trợ **Dark Mode** (`values-night`), **chuyển ngôn ngữ Tiếng Việt / English** (`AppLanguageHelper`), **khóa màn hình điểm danh an toàn** (`ScreenLockGuard`), **chuỗi đi học liên tiếp (Streak)** cho sinh viên, **CameraX** cho máy quét QR (`QrCamera`), phóng to chữ lên đến `1.4x` trên màn hình hẹp và hướng dẫn trực quan theo từng vai trò.
 
 ---
 

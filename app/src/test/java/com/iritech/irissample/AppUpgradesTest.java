@@ -85,4 +85,27 @@ public class AppUpgradesTest {
         assertFalse(AppNotificationStore.recordIfNew(context, key, item));
         assertEquals(1, AppNotificationStore.unreadCount(context, key));
     }
+
+    @Test
+    public void attendanceScorePolicy_computesAndPersistsPerSubject() {
+        Context context = RuntimeEnvironment.getApplication();
+        AttendanceScorePolicy policy = new AttendanceScorePolicy(10.0, 1.5, 0.5, 0.0);
+        AttendanceScorePolicy.save(context, "SUB_SCORE", policy);
+        AttendanceScorePolicy loaded = AttendanceScorePolicy.load(context, "SUB_SCORE");
+        assertEquals("8.0", loaded.format(1, 1, 2));
+        assertEquals("0.0", loaded.format(10, 0, 0));
+    }
+
+    @Test
+    public void studentAttendanceInsights_calculatesStreakAndRemainingAbsences() {
+        StudentSelfApi.History h1 = new StudentSelfApi.History();
+        h1.checkin_date = "2027-01-02";
+        StudentSelfApi.History h2 = new StudentSelfApi.History();
+        h2.checkin_date = "2027-01-01";
+        StudentSelfApi.History h3 = new StudentSelfApi.History();
+        h3.checkin_date = "2027-01-02";
+        assertEquals(2, StudentAttendanceInsights.computeRecentAttendedStreak(java.util.Arrays.asList(h1, h2, h3)));
+        assertEquals(1, StudentAttendanceInsights.remainingAllowedAbsences(10, 1));
+        assertEquals(-1, StudentAttendanceInsights.remainingAllowedAbsences(10, 3));
+    }
 }

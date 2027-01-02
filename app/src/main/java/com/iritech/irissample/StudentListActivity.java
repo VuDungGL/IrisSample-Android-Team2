@@ -227,6 +227,15 @@ public class StudentListActivity extends AppCompatActivity {
             if (AttendanceRoster.requireStudents(this, currentSubjectId))
                 startActivity(SpotCheckActivity.intent(this, currentSubjectId));
         });
+        boolean locked = ScreenLockGuard.isLocked(this);
+        labels.add(locked ? "Mở khóa màn hình điểm danh" : "Khóa màn hình khi điểm danh");
+        actions.add(() -> {
+            if (ScreenLockGuard.isLocked(this)) {
+                ScreenLockGuard.requestUnlock(this, null);
+            } else {
+                ScreenLockGuard.lock(this);
+            }
+        });
         // The hidden buttons keep their own permission checks and enabled state.
         addButtonAction(labels, actions, R.id.btnAddStudent);
         addButtonAction(labels, actions, R.id.btnExport);

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">IriAegis</string>
+    <string name="subject_add_students">Add students</string>
+    <string name="student_create_manual">Create new student profile</string>
+    <string name="student_choose_existing">Enroll existing students</string>
+    <string name="student_existing_search">Search by name or student ID</string>
+    <string name="student_existing_no_match">No matching students found.</string>
+    <string name="student_existing_add_count">Enroll (%1$d)</string>
+    <string name="student_existing_saving">Enrolling…</string>
+    <string name="student_existing_added">Enrolled %1$d students from existing profiles.</string>
+    <string name="student_existing_failed">Could not add students. Please check permissions and try again.</string>
+    <string name="csv_import_processing">Importing CSV…</string>
+    <string name="student_page_previous">Previous</string>
+    <string name="student_page_next">Next</string>
+    <string name="student_page_summary">Page %1$d/%2$d</string>
+    <string name="student_page_range">%1$d–%2$d / %3$d students</string>
+    <string name="student_code_label">Student ID: %1$s</string>
+    <string name="report_email_sending">Sending…</string>
+    <string name="subject_student_count">%1$d enrolled students</string>
+    <string name="subject_all_instructors">All instructors</string>
+    <string name="subject_filter_instructor">Assigned instructor</string>
+    <string name="subject_filter_assignment">Instructor assignment</string>
+    <string-array name="subject_assignment_filters">
+        <item>All assignments</item>
+        <item>Assigned</item>
+        <item>Unassigned</item>
+    </string-array>
+    <string name="roster_csv">CSV</string>
+    <string name="roster_csv_import">Import CSV</string>
+    <string name="roster_csv_template">Download template</string>
+    <string name="student_roster_export_title">Export CSV</string>
+    <string name="student_roster_busy">Exporting</string>
+    <string name="student_roster_saved">Saved student roster CSV</string>
+    <string name="password_minimum_hint">At least 6 characters</string>
+    <string name="admin_search_hint">Name, ID or email</string>
+    <string name="admin_search_count">Instructors: %1$d / %2$d</string>
+    <string name="admin_search_empty">No matching instructors found</string>
+    <string name="admin_list_empty">No instructor accounts yet</string>
+    <string name="student_subject_label">Subject</string>
+    <string name="student_subject_prompt">Select subject</string>
+    <string name="student_subject_required">Please select a subject</string>
+    <string name="student_subject_empty">No subjects yet. Create a subject or sync data first.</string>
+</resources>

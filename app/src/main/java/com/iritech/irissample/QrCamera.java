@@ -1,51 +1,66 @@
 package com.iritech.irissample;
 
 import android.app.Activity;
-import android.graphics.ImageFormat;
-import android.graphics.Matrix;
-import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
-import android.hardware.Camera;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
-import android.view.TextureView;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import androidx.annotation.NonNull;
+import androidx.camera.core.Camera;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageProxy;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.LifecycleOwner;
+
+import com.google.common.util.concurrent.ListenableFuture;
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.ReaderException;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
-import java.io.IOException;
-import java.util.List;
+
+import java.nio.ByteBuffer;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Camera sau. Chỉ lấy một khung mỗi lần, giải mã vùng vuông ở giữa ngoài luồng giao diện. */
-@SuppressWarnings("deprecation")
-final class QrCamera implements TextureView.SurfaceTextureListener {
+/**
+ * Camera sau sử dụng CameraX (Preview + ImageAnalysis) để tự động lấy nét tốt hơn
+ * và giải mã mã QR từ vùng vuông trung tâm ngoài luồng giao diện.
+ */
+final class QrCamera {
     /** Trả về false để camera đọc tiếp, ví dụ khi gặp mã QR không phải mã điểm danh. */
     interface Listener { boolean read(String code); }
 
     private final Activity host;
-    private final TextureView preview;
     private final Listener listener;
     private final Runnable error;
+    private final PreviewView previewView;
     private final Button torch;
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final AtomicBoolean accepted = new AtomicBoolean(false);
+
+    private ProcessCameraProvider cameraProvider;
     private Camera camera;
-    private int width, height;
+    private boolean torchOn = false;
 
     QrCamera(Activity host, LinearLayout body, Listener listener, Runnable error) {
         this.host = host;
         this.listener = listener;
-        // TextureView có thể báo lỗi khi đang vẽ, thay màn hình ở lượt kế tiếp.
-        this.error = () -> main.post(() -> { if (!decoder.isShutdown()) error.run(); });
+        this.error = () -> main.post(() -> { if (!closed.get()) error.run(); });
+
         FrameLayout frame = new FrameLayout(host) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
                 int side = Math.min(MeasureSpec.getSize(widthSpec), FeatureUi.dp(host, 400));
@@ -57,105 +72,98 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
         params.gravity = Gravity.CENTER_HORIZONTAL;
         params.bottomMargin = FeatureUi.dp(host, 16);
         body.addView(frame, params);
-        preview = new TextureView(host);
-        frame.addView(preview, -1, -1);
+
+        previewView = new PreviewView(host);
+        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        frame.addView(previewView, -1, -1);
+
         GradientDrawable border = new GradientDrawable();
         border.setStroke(FeatureUi.dp(host, 4), host.getColor(R.color.iris_glow));
         frame.setForeground(border);
+
         torch = FeatureUi.button(body, "Bật đèn pin");
         torch.setVisibility(View.GONE);
         torch.setOnClickListener(v -> toggleTorch());
-        preview.setSurfaceTextureListener(this);
+
+        startCameraX();
     }
 
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int w, int h) {
-        if (decoder.isShutdown()) return;
-        try {
-            Camera.CameraInfo info = new Camera.CameraInfo();
-            int id = 0;
-            for (; id < Camera.getNumberOfCameras(); id++) {
-                Camera.getCameraInfo(id, info);
-                if (info.facing == Camera.CameraInfo.CAMERA_FACING_BACK) break;
-            }
-            if (id == Camera.getNumberOfCameras()) { error.run(); return; }
-            camera = Camera.open(id);
-            camera.setErrorCallback((reason, source) -> { if (source == camera) error.run(); });
-            int rotation = host.getWindowManager().getDefaultDisplay().getRotation() * 90;
-            int degrees = (info.orientation - rotation + 360) % 360;
-            camera.setDisplayOrientation(degrees);
-            Camera.Parameters config = camera.getParameters();
-            Camera.Size best = config.getPreviewSize();
-            List<Camera.Size> sizes = config.getSupportedPreviewSizes();
-            if (sizes != null) {
-                for (Camera.Size size : sizes) {
-                    if (best == null || Math.abs(size.width - 1280) < Math.abs(best.width - 1280)) best = size;
+    private void startCameraX() {
+        if (!(host instanceof LifecycleOwner)) {
+            error.run();
+            return;
+        }
+        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(host);
+        future.addListener(() -> {
+            if (closed.get()) return;
+            try {
+                cameraProvider = future.get();
+                cameraProvider.unbindAll();
+
+                Preview preview = new Preview.Builder().build();
+                preview.setSurfaceProvider(previewView.getSurfaceProvider());
+
+                ImageAnalysis analysis = new ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build();
+                analysis.setAnalyzer(decoder, this::analyzeFrame);
+
+                camera = cameraProvider.bindToLifecycle(
+                        (LifecycleOwner) host,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        analysis);
+
+                if (camera.getCameraInfo().hasFlashUnit()) {
+                    torch.setVisibility(View.VISIBLE);
                 }
+            } catch (ExecutionException | InterruptedException | RuntimeException unavailable) {
+                release();
+                error.run();
             }
-            width = best.width;
-            height = best.height;
-            config.setPreviewSize(width, height);
-            config.setPreviewFormat(ImageFormat.NV21);
-            List<String> modes = config.getSupportedFocusModes();
-            if (modes != null && modes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
-                config.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+        }, ContextCompat.getMainExecutor(host));
+    }
+
+    private void analyzeFrame(@NonNull ImageProxy image) {
+        try {
+            if (closed.get() || accepted.get()) return;
+            String code = decodeYPlane(image);
+            if (code != null) {
+                main.post(() -> {
+                    if (closed.get() || accepted.get()) return;
+                    if (listener.read(code)) {
+                        accepted.set(true);
+                    }
+                });
             }
-            camera.setParameters(config);
-            List<String> flash = config.getSupportedFlashModes();
-            if (flash != null && flash.contains(Camera.Parameters.FLASH_MODE_TORCH)
-                    && flash.contains(Camera.Parameters.FLASH_MODE_OFF)) torch.setVisibility(View.VISIBLE);
-            Matrix crop = new Matrix();
-            float side = Math.min(width, height);
-            boolean swap = degrees % 180 != 0;
-            crop.setScale((swap ? height : width) / side, (swap ? width : height) / side, w / 2f, h / 2f);
-            preview.setTransform(crop);
-            camera.setPreviewTexture(surface);
-            camera.startPreview();
-            next();
-        } catch (IOException | RuntimeException unavailable) {
-            release();
-            error.run();
+        } finally {
+            image.close();
         }
     }
 
-    private void toggleTorch() {
-        if (camera == null) return;
-        try {
-            Camera.Parameters config = camera.getParameters();
-            boolean enable = !Camera.Parameters.FLASH_MODE_TORCH.equals(config.getFlashMode());
-            config.setFlashMode(enable ? Camera.Parameters.FLASH_MODE_TORCH : Camera.Parameters.FLASH_MODE_OFF);
-            camera.setParameters(config);
-            torch.setText(enable ? "Tắt đèn pin" : "Bật đèn pin");
-        } catch (RuntimeException unsupported) {
-            torch.setVisibility(View.GONE);
+    private static String decodeYPlane(ImageProxy image) {
+        ImageProxy.PlaneProxy[] planes = image.getPlanes();
+        if (planes == null || planes.length == 0) return null;
+        int width = image.getWidth();
+        int height = image.getHeight();
+        ImageProxy.PlaneProxy yPlane = planes[0];
+        ByteBuffer buffer = yPlane.getBuffer();
+        int rowStride = yPlane.getRowStride();
+        byte[] data = new byte[width * height];
+        if (rowStride == width) {
+            buffer.get(data, 0, Math.min(data.length, buffer.remaining()));
+        } else {
+            byte[] row = new byte[rowStride];
+            for (int r = 0; r < height; r++) {
+                int toRead = Math.min(rowStride, buffer.remaining());
+                if (toRead < width) break;
+                buffer.get(row, 0, toRead);
+                System.arraycopy(row, 0, data, r * width, width);
+            }
         }
-    }
-
-    private void next() {
-        if (camera == null) return;
-        try {
-            camera.setOneShotPreviewCallback((data, source) -> {
-                if (source != camera || decoder.isShutdown()) return;
-                int w = width, h = height;
-                try {
-                    decoder.execute(() -> {
-                        String code = decode(data, w, h);
-                        main.post(() -> {
-                            if (source != camera) return;
-                            if (code == null || !listener.read(code)) next();
-                        });
-                    });
-                } catch (java.util.concurrent.RejectedExecutionException ignored) { }
-            });
-        } catch (RuntimeException unavailable) {
-            error.run();
-        }
-    }
-
-    private static String decode(byte[] data, int width, int height) {
-        if (data == null || data.length < width * height) return null;
         int side = Math.min(width, height);
-        PlanarYUVLuminanceSource square = new PlanarYUVLuminanceSource(data, width, height,
-                (width - side) / 2, (height - side) / 2, side, side, false);
+        PlanarYUVLuminanceSource square = new PlanarYUVLuminanceSource(
+                data, width, height, (width - side) / 2, (height - side) / 2, side, side, false);
         try {
             return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(square))).getText();
         } catch (ReaderException | RuntimeException unreadable) {
@@ -163,21 +171,32 @@ final class QrCamera implements TextureView.SurfaceTextureListener {
         }
     }
 
-    void close() {
-        decoder.shutdownNow();
-        release();
-    }
-
-    private void release() {
-        Camera old = camera;
-        camera = null;
-        if (old != null) {
-            try { old.stopPreview(); } catch (RuntimeException ignored) { }
-            old.release();
+    private void toggleTorch() {
+        if (camera == null || !camera.getCameraInfo().hasFlashUnit()) return;
+        try {
+            torchOn = !torchOn;
+            camera.getCameraControl().enableTorch(torchOn);
+            torch.setText(torchOn ? "Tắt đèn pin" : "Bật đèn pin");
+        } catch (RuntimeException unsupported) {
+            torch.setVisibility(View.GONE);
         }
     }
 
-    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) { release(); return true; }
-    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int w, int h) { }
-    @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) { }
+    void close() {
+        closed.set(true);
+        release();
+        decoder.shutdownNow();
+    }
+
+    private void release() {
+        ProcessCameraProvider provider = cameraProvider;
+        cameraProvider = null;
+        camera = null;
+        torchOn = false;
+        if (provider != null) {
+            main.post(() -> {
+                try { provider.unbindAll(); } catch (RuntimeException ignored) { }
+            });
+        }
+    }
 }

@@ -369,14 +369,16 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         List<String[]> rows = new ArrayList<>();
         int number = 0;
         if (isSemesterMode) {
+            AttendanceScorePolicy policy = AttendanceScorePolicy.load(this, currentSubjectId);
             for (AttendanceRecord r : records) rows.add(new String[]{String.valueOf(++number), r.getStudentId(),
                     r.getFullName(), String.valueOf(r.getOnTimeSessionCount()), String.valueOf(r.getLateSessionCount()),
-                    String.valueOf(r.getExcusedSessionCount()), String.valueOf(r.getAbsentSessionCount())});
+                    String.valueOf(r.getExcusedSessionCount()), String.valueOf(r.getAbsentSessionCount()),
+                    policy.format(r.getAbsentSessionCount(), r.getLateSessionCount(), r.getExcusedSessionCount())});
             int sessions = semesterSessions;
             return new AttendancePdf("BẢNG TỔNG HỢP ĐIỂM DANH", currentSubjectName, currentInstructorName,
                     filterStartDate + " - " + filterEndDate, "Số buổi: " + sessions + " • Sĩ số: " + records.size(),
-                    new String[]{"STT", "Mã SV", "Họ tên", "Đúng giờ", "Muộn", "Có phép", "Vắng"},
-                    new int[]{5, 15, 32, 11, 9, 11, 9}, rows);
+                    new String[]{"STT", "Mã SV", "Họ tên", "Đúng giờ", "Muộn", "Có phép", "Vắng", "Điểm CC"},
+                    new int[]{5, 14, 28, 10, 8, 10, 8, 9}, rows);
         }
         int[] counts = new int[STATUSES.length];
         for (AttendanceRecord r : records) {
@@ -458,6 +460,8 @@ public class AttendanceManagementActivity extends AppCompatActivity {
         else if (id == R.id.action_report_pdf) pickPdfFile();
         else if (id == R.id.action_report_email) showEmailPage(true);
         else if (id == R.id.action_adjustment_history) showAdjustments();
+        else if (id == R.id.action_score_policy)
+            AttendanceScorePolicy.showConfigDialog(this, currentSubjectId, this::applyFilterAndRefresh);
         else if (id == R.id.action_sessions)
             AbsenceDialogs.sessions(this, currentSubjectId, this::applyFilterAndRefresh);
         else return super.onOptionsItemSelected(item);

@@ -399,6 +399,12 @@ public class StudentSelfActivity extends AppCompatActivity {
             if (++shown == 3) break;
         }
         if (shown == 0) throw new IllegalStateException();
+        int streak = StudentAttendanceInsights.computeRecentAttendedStreak(history.items);
+        String insight = StudentAttendanceInsights.summaryBadgeText(streak,
+                summaryLoaded ? new ArrayList<>(attendance.values()) : null);
+        if (!insight.isEmpty()) {
+            FeatureUi.text(recent, insight);
+        }
         home.findViewById(R.id.studentHomeRecentTitle).setVisibility(View.VISIBLE);
     }
 
@@ -887,6 +893,11 @@ public class StudentSelfActivity extends AppCompatActivity {
         showFace(status == null ? StudentFaceModel.State.LOADING : status);
         refreshFace(faces);
         me.findViewById(R.id.openGuide).setOnClickListener(v -> RoleGuide.show(this, "STUDENT", () -> offerTour(true)));
+        View langRow = LayoutInflater.from(this).inflate(R.layout.item_student_row, study, false);
+        if (ripple.resourceId != 0) langRow.setBackgroundResource(ripple.resourceId);
+        bindRow(langRow, R.drawable.ic_modern_course, "Ngôn ngữ / Language", AppLanguageHelper.currentLabel(),
+                () -> AppLanguageHelper.showPicker(this));
+        study.addView(langRow);
         SwitchCompat dark = me.findViewById(R.id.studentMeDark);
         dark.setSaveEnabled(false);
         dark.setChecked(IrisApplication.isDarkModeEnabled(this));

@@ -408,7 +408,68 @@ public class QrFlowRobolectricTest {
         assertTrue(find(screen, "Cơ sở dữ liệu").getMaxLines() >= 2);
         assertTrue(find(screen, "8/32 sinh viên đã điểm danh").getMaxLines() >= 2);
         assertDecodable(screen.findViewWithTag("attendance-qr"));
+        assertNull("Tên bạn còn thiếu chỉ hiện khi bấm xem", find(screen, "QA"));
+        // Máy chủ báo thiếu 24 nhưng máy này mới có 1 bạn: vẫn hiện tên và nói rõ đang cập nhật.
+        showMissing(lecturer, "Chưa điểm danh (24)");
+        assertNotNull(find(screen, "QA   TEST_QR"));
+        assertNull(find(screen, "Phạm Nhật Nam"));
+        assertNotNull(find(screen, "Đang cập nhật"));
+        lecturer.render(parsed(200, QR.replace("\"enrolled\":32", "\"enrolled\":9")));
+        waitFor(() -> find(screen, "QA   TEST_QR") != null && find(screen, "Đang cập nhật") == null);
+        save(lecturer, night, "qr-missing");
+        // Bạn vừa quét có trong "recent" phải biến mất ngay, không chờ đồng bộ.
+        lecturer.render(parsed(200, QR.replace("\"student_id\":\"S1\"", "\"student_id\":\"TEST_QR\"")));
+        waitFor(() -> find(screen, "QA   TEST_QR") == null);
+        lecturer.render(parsed(200, QR.replace("\"checked_in\":8", "\"checked_in\":32")));
+        assertNotNull(find(screen, "Cả lớp đã điểm danh."));
+        assertNotNull(find(screen, "Chưa điểm danh (0)"));
         display.destroy();
+    }
+
+    private interface Check { boolean ok(); }
+
+    private static void waitFor(Check check) throws Exception {
+        for (int i = 0; i < 200 && !check.ok(); i++) {
+            Thread.sleep(10);
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        }
+        assertTrue(check.ok());
+    }
+
+    private static void showMissing(Activity activity, String label) throws Exception {
+        View screen = activity.findViewById(android.R.id.content);
+        TextView chip = find(screen, label);
+        assertNotNull(chip);
+        assertTrue(chip.performClick());
+        waitFor(() -> find(screen, "QA   TEST_QR") != null);
+    }
+
+    @Test public void missingRosterExcludesCheckedInRemovedAndOtherClasses() {
+        prefs.setServerMode(false);
+        AuthorizedTestSession.start(context);
+        DatabaseHelper helper = DatabaseHelper.getInstance(context);
+        String owner = helper.getAdminIdByEmail(AccessPolicy.email());
+        assertTrue(helper.createSubject("C1", "Cơ sở dữ liệu", null, owner, null) > 0);
+        assertTrue(helper.createSubject("C2", "Mạng máy tính", null, owner, null) > 0);
+        android.database.sqlite.SQLiteDatabase db = helper.getWritableDatabase();
+        String[][] students = {{"S1", "Vũ An"}, {"S2", "Đỗ Bình"}, {"S3", "Bùi Cường"}, {"S4", "Lê Dung"},
+                {"S5", "Ngô Em"}, {"S6", "Hồ Phúc"}};
+        for (String[] student : students)
+            db.execSQL("INSERT INTO students(student_id,full_name,checkin_password) VALUES (?,?,'1234')", student);
+        for (String id : new String[]{"S1", "S2", "S3", "S4"})
+            db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES (?,'C1','Enrolled')", new Object[]{id});
+        db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES ('S5','C1','Dropped')");
+        db.execSQL("INSERT INTO enrollments(student_id,subject_id,enrollment_status) VALUES ('S6','C2','Enrolled')");
+        db.execSQL("UPDATE students SET deleted_at='2026-12-01' WHERE student_id='S4'");
+        String today = AttendanceExceptionRepository.today();
+        db.execSQL("INSERT INTO checkin_history(student_id,subject_id,checkin_date,checkin_time) VALUES ('S3','C1',?,'23:59')", new Object[]{today});
+        db.execSQL("INSERT INTO checkin_history(student_id,subject_id,checkin_date,checkin_time) VALUES ('S1','C1','2020-01-01','08:00')");
+
+        StringBuilder found = new StringBuilder();
+        for (AttendanceRoster.Student student : AttendanceRoster.missing(context, "C1")) found.append(student.id).append(' ');
+        assertEquals("S2 S1 ", found.toString());
+        AccessPolicy.clearSession(context);
+        assertThrows(SecurityException.class, () -> AttendanceRoster.missing(context, "C1"));
     }
 
     private static void assertDecodable(View qr) throws Exception {

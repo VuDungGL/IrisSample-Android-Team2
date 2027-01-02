@@ -123,18 +123,8 @@ final class StudentListRepository {
             result.withoutFace.retainAll(new HashSet<>(result.ids));
             if (subject == null) result.active.addAll(ActiveCourses.load(helper).students(db));
             if (subject != null) {
-                java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT);
-                date.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
-                java.util.Date now = new java.util.Date();
-                String slot = AttendanceRecorder.currentSlot(db, subject, date.format(now), now);
-                try (Cursor rows = db.rawQuery("SELECT student_id,MIN(checkin_time) FROM checkin_history "
-                        + "WHERE subject_id=? AND " + DatabaseHelper.sqlDateKey("checkin_date") + "=? AND COALESCE(checkin_time,'')>=? GROUP BY student_id",
-                        new String[]{subject, slot.substring(0, 8), slot.length() == 8 ? "" : slot.substring(9)})) {
-                    while (rows.moveToNext()) {
-                        result.attended.add(rows.getString(0));
-                        result.checkinTimes.put(rows.getString(0), rows.getString(1));
-                    }
-                }
+                result.checkinTimes.putAll(AttendanceRoster.currentCheckins(db, subject));
+                result.attended.addAll(result.checkinTimes.keySet());
                 for (AttendanceSummary.Row row : AttendanceSummary.of(helper, subject).rows)
                     result.absences.put(row.studentId, row);
             }

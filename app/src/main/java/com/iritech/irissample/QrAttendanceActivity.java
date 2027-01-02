@@ -31,14 +31,24 @@ import com.iritech.irissample.sync.worker.SyncWorkScheduler;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import okhttp3.Call;
 
 /** The server owns the class window, rotation and attendance list. */
 public final class QrAttendanceActivity extends AppCompatActivity {
     static final String LOCAL_HINT = "Hãy đăng nhập ở chế độ máy chủ để mở mã QR điểm danh.";
+    private static final ExecutorService ROSTER = Executors.newSingleThreadExecutor();
+    private static final long RECHECK_MS = 3000;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::countDown;
     private final Runnable poll = this::load;
+    private final Runnable recheck = this::loadMissing;
     private ExistingStudentEnrollmentRepository identity;
     private AndroidSyncPrefs prefs;
     private String subjectId, sessionId;
@@ -47,8 +57,14 @@ public final class QrAttendanceActivity extends AppCompatActivity {
     private boolean closing;
     private Call request;
     private LinearLayout card;
-    private TextView title, count, status, latest;
-    private final TextView[] names = new TextView[5];
+    private TextView title, count, status, note;
+    private FilterChips chips;
+    private LinearLayout list;
+    /** Mã QR thường được chiếu cho cả lớp, nên tên bạn còn thiếu chỉ hiện khi giảng viên bấm xem. */
+    private boolean showMissing;
+    private int missingCount, missingVersion;
+    private JSONArray recent;
+    private List<AttendanceRoster.Student> missing;
     private IrisRing ring;
     private QrView qr;
     private Button retry, close;
@@ -124,20 +140,27 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         retry = FeatureUi.button(page, "Thử lại");
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> load());
-        close = FeatureUi.button(page, "Kết thúc");
+        chips = new FilterChips(this, null);
+        LinearLayout.LayoutParams chipPlace = new LinearLayout.LayoutParams(-1, -2);
+        chipPlace.topMargin = dp(12);
+        page.addView(chips, chipPlace);
+        note = line(page);
+        note.setMaxLines(3);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        page.addView(list, -1, -2);
+
+        // Danh sách có thể dài, nên nút kết thúc nằm ngoài phần cuộn.
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        int gutter = getResources().getDimensionPixelSize(R.dimen.ui_gutter);
+        footer.setPadding(gutter, dp(8), gutter, dp(8));
+        ((LinearLayout) page.getParent().getParent()).addView(footer, -1, -2);
+        close = FeatureUi.button(footer, "Kết thúc");
         FeatureUi.primary(close);
-        ((LinearLayout.LayoutParams) close.getLayoutParams()).topMargin = dp(12);
         close.setVisibility(sessionId == null ? View.GONE : View.VISIBLE);
         close.setOnClickListener(v -> endSession());
-        latest = line(page);
-        latest.setText("Vừa điểm danh");
-        latest.setTypeface(Typeface.DEFAULT_BOLD);
-        latest.setVisibility(View.GONE);
-        for (int i = 0; i < names.length; i++) {
-            names[i] = line(page);
-            names[i].setVisibility(View.GONE);
-            names[i].setBackgroundResource(R.drawable.iris_row);
-        }
+        hideSession();
     }
 
     private int dp(int value) { return FeatureUi.dp(this, value); }
@@ -223,8 +246,83 @@ public final class QrAttendanceActivity extends AppCompatActivity {
 
     private void hideSession() {
         card.setVisibility(View.GONE);
-        latest.setVisibility(View.GONE);
-        for (TextView name : names) name.setVisibility(View.GONE);
+        missingVersion++;
+        timer.removeCallbacks(recheck);
+        recent = null;
+        missing = null;
+        chips.setVisibility(View.GONE);
+        note.setVisibility(View.GONE);
+        list.removeAllViews();
+    }
+
+    private void showList() {
+        chips.setVisibility(View.VISIBLE);
+        chips.show(new String[]{"Vừa điểm danh", "Chưa điểm danh (" + missingCount + ")"},
+                showMissing ? 1 : 0, index -> {
+                    showMissing = index == 1;
+                    showList();
+                    if (showMissing) loadMissing();
+                });
+        list.removeAllViews();
+        String message = null;
+        if (!showMissing) {
+            for (int i = 0; recent != null && i < recent.length(); i++) {
+                JSONObject student = recent.optJSONObject(i);
+                if (student != null) row(student.optString("checkin_time") + "   " + student.optString("full_name"));
+            }
+            if (list.getChildCount() == 0) message = "Chưa có sinh viên nào điểm danh.";
+        } else if (missingCount == 0) {
+            message = "Cả lớp đã điểm danh.";
+        } else if (missing == null) {
+            message = "Đang tải danh sách…";
+        } else {
+            for (AttendanceRoster.Student student : missing)
+                row((TextUtils.isEmpty(student.name) ? "" : student.name + "   ") + student.id);
+            if (missing.size() != missingCount)
+                message = "Đang cập nhật. Tên trong danh sách có thể chưa khớp với số trên.";
+        }
+        note.setText(message);
+        note.setVisibility(message == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void row(String text) {
+        TextView row = line(list);
+        row.setMaxLines(2); // tên dài không được che mất mã sinh viên
+        row.setBackgroundResource(R.drawable.iris_row);
+        row.setText(text);
+    }
+
+    /** Máy chủ chỉ gửi vài bạn mới nhất; danh sách còn thiếu lấy từ lớp và lượt điểm danh đã đồng bộ về máy. */
+    private void loadMissing() {
+        timer.removeCallbacks(recheck);
+        int version = ++missingVersion;
+        if (!showMissing || missingCount == 0 || card.getVisibility() != View.VISIBLE) return;
+        Set<String> justScanned = new HashSet<>();
+        for (int i = 0; recent != null && i < recent.length(); i++) {
+            JSONObject student = recent.optJSONObject(i);
+            if (student != null) justScanned.add(student.optString("student_id"));
+        }
+        Context app = getApplicationContext();
+        ROSTER.execute(() -> {
+            List<AttendanceRoster.Student> found = new ArrayList<>();
+            try {
+                for (AttendanceRoster.Student student : AttendanceRoster.missing(app, subjectId))
+                    if (!justScanned.contains(student.id)) found.add(student);
+            } catch (RuntimeException unavailable) {
+                // Đổi tài khoản hoặc cơ sở dữ liệu đang được thay; lượt tải mã kế tiếp sẽ kiểm tra lại quyền.
+                return;
+            }
+            timer.post(() -> missingLoaded(version, found));
+        });
+    }
+
+    void missingLoaded(int version, List<AttendanceRoster.Student> found) {
+        if (version != missingVersion || isFinishing() || isDestroyed() || !identity.sameIdentity()) return;
+        missing = found;
+        showList();
+        if (found.size() == missingCount) return;
+        SyncWorkScheduler.triggerForegroundSyncIfServerMode(getApplicationContext());
+        timer.postDelayed(recheck, RECHECK_MS);
     }
 
     private void failed(String message) {
@@ -254,14 +352,10 @@ public final class QrAttendanceActivity extends AppCompatActivity {
         card.setVisibility(View.VISIBLE);
         title.setText(data.optString("subject_name"));
         count.setText(data.optInt("checked_in") + "/" + data.optInt("enrolled") + " sinh viên đã điểm danh");
-        JSONArray recent = data.optJSONArray("recent");
-        latest.setVisibility(recent == null || recent.length() == 0 ? View.GONE : View.VISIBLE);
-        for (int i = 0; i < names.length; i++) {
-            JSONObject student = recent == null ? null : recent.optJSONObject(i);
-            names[i].setVisibility(student == null ? View.GONE : View.VISIBLE);
-            if (student != null) names[i].setText(student.optString("checkin_time")
-                    + "   " + student.optString("full_name"));
-        }
+        recent = data.optJSONArray("recent");
+        missingCount = Math.max(0, data.optInt("enrolled") - data.optInt("checked_in"));
+        showList();
+        loadMissing();
         int rotate = data.optInt("rotate_seconds", 15);
         period = rotate > 0 ? rotate : 15;
         double refresh = data.optDouble("refresh_in", period);

@@ -324,6 +324,7 @@ public class BackupRestoreHelper {
                         // A server snapshot is a cache. Never replay old rows over server tombstones.
                         restoredHelper.setLastSeq(0);
                         restoredHelper.getWritableDatabase().delete("sync_deferred", null, null);
+                        restoredHelper.getWritableDatabase().delete("sync_deleted_enrollments", null, null);
                         prefs.setLastSeq(0); prefs.setLastSyncTime(0);
                     } else restoredHelper.resetSyncAfterRestore();
                 }

@@ -62,7 +62,7 @@ final class SmartSchedulePlanner {
                 for(int i=0;i<=days;i++,base.add(Calendar.DATE,1)) {
                     long midnight=base.getTimeInMillis();
                     if(!weekdays.contains(base.get(Calendar.DAY_OF_WEEK)) || from!=null&&midnight<from || to!=null&&midnight>to) continue;
-                    long s=midnight+start*MINUTE, e=midnight+(end+(end<start?1440:0))*MINUTE;
+                    long s=midnight+start*MINUTE, e=midnight+end*MINUTE;
                     if(e>now) result.add(new Occurrence(course,s,e));
                 }
             } catch(IllegalArgumentException ignored) { /* Invalid schedules are never inferred as daily. */ }

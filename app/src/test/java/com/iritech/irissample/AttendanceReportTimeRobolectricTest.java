@@ -25,15 +25,6 @@ public class AttendanceReportTimeRobolectricTest {
         Method method = AttendanceManagementActivity.class.getDeclaredMethod("classifyCheckinStatus", String.class, String.class, String.class);
         method.setAccessible(true); return (String) method.invoke(activity, time, window[0], window[1]);
     }
-    @Test public void overnightReportUsesRecorderWindowAtAndAfterBoundary() throws Exception {
-        AttendanceManagementActivity activity = activity("Thứ 6 - 23:50 đến 00:30");
-        String[] window = window(activity);
-        assertEquals("00:05:00", window[1]);
-        assertEquals(AttendanceRecord.STATUS_ON_TIME, status(activity, "23:50:00", window));
-        assertEquals(AttendanceRecord.STATUS_ON_TIME, status(activity, "00:05:00", window));
-        assertEquals(AttendanceRecord.STATUS_LATE, status(activity, "00:05:01", window));
-        assertEquals(AttendanceRecord.STATUS_LATE, status(activity, "00:35", window));
-    }
     @Test public void daytimeReportPreservesLegacyEarlyArrivalClassification() throws Exception {
         AttendanceManagementActivity activity = activity("Thứ 6 - 08:00 đến 10:00");
         String[] window = window(activity);

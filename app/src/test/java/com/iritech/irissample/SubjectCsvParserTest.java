@@ -46,14 +46,14 @@ public class SubjectCsvParserTest {
         assertEquals(2, result.invalid); assertEquals(1, result.rows.size());
         assertEquals("Original Name", result.rows.get(0).name); assertEquals(3, result.rows.get(0).line);
     }
-    @Test public void usesExistingScheduleRulesIncludingOvernightWithoutChangingPolicy() throws Exception {
+    @Test public void usesExistingScheduleRulesAndRejectsOvernight() throws Exception {
         SubjectCsvParser.Result result = parse("subject_id,subject_name,time_slot\n"
                 + "QA01,Name,Thứ 2 - 23:00 đến 01:00\n"
                 + "QA02,Name,Thứ 2 - 09:00 đến 07:00\n"
                 + "QA03,Name,Thứ 2 - 25:00 đến 26:00\n"
                 + "QA04,Name,\n");
-        assertEquals(2, result.rows.size()); assertEquals(2, result.invalid);
-        assertEquals("QA01", result.rows.get(0).id); assertEquals("QA04", result.rows.get(1).id);
+        assertEquals(1, result.rows.size()); assertEquals(3, result.invalid);
+        assertEquals("QA04", result.rows.get(0).id);
     }
     @Test public void boundsPhysicalRowsIncludingBlankLinesAndLineAllocation() throws Exception {
         StringBuilder csv = new StringBuilder(HEADER);

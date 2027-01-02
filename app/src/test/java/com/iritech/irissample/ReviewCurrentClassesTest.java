@@ -143,18 +143,21 @@ public class ReviewCurrentClassesTest {
         assertTrue(ignored.students.isEmpty());
     }
 
-    // 06. SmartSchedulePlanner gắn ca qua đêm vào ngày bắt đầu, kể cả ngày cuối học kỳ.
-    @Test public void overnightSessionUsesStartDateAndExcludesFutureScans() {
+    // 06. Theo giới hạn cùng ngày của AttendanceTimeUtils, bỏ lịch qua đêm và lượt quét trong tương lai.
+    @Test public void rejectOvernightScheduleAndExcludeFutureScans() {
         db.execSQL("UPDATE subjects SET time_slot='Thứ 2 - 22:00 đến 01:00',semester_end_date='2026-12-07' WHERE subject_id='A'");
         enroll("S1", "A");
         checkIn("S1", "A", "2026-12-07");
-        db.execSQL("UPDATE checkin_history SET checkin_time='00:15:00' WHERE subject_id='A'");
-        long midnight = Instant.parse("2026-12-07T17:00:00Z").toEpochMilli();
-        assertTrue(CurrentClasses.load(helper, midnight).students.isEmpty());
-        CurrentClasses current = CurrentClasses.load(helper, midnight + 15 * 60000L);
+        db.execSQL("UPDATE checkin_history SET checkin_time='23:15:00' WHERE subject_id='A'");
+        long evening = Instant.parse("2026-12-07T16:00:00Z").toEpochMilli();
+        assertTrue(CurrentClasses.load(helper, evening).ids.isEmpty());
+        assertTrue(CurrentClasses.load(helper, evening + 75 * 60000L).ids.isEmpty());
+        db.execSQL("UPDATE subjects SET time_slot='Thứ 2 - 22:00 đến 23:44' WHERE subject_id='A'");
+        assertTrue(CurrentClasses.load(helper, evening).students.isEmpty());
+        CurrentClasses current = CurrentClasses.load(helper, evening + 15 * 60000L);
         assertEquals(Collections.singleton("A"), current.ids);
         assertEquals(Collections.singleton("S1"), current.students);
-        assertTrue(CurrentClasses.load(helper, midnight + 60 * 60000L).ids.isEmpty());
+        assertTrue(CurrentClasses.load(helper, evening + 44 * 60000L).ids.isEmpty());
     }
 
     // 06. Không để thời gian sai phút được tính chỉ vì nằm giữa hai chuỗi giờ hợp lệ.

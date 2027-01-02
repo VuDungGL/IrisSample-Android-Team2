@@ -12,22 +12,6 @@ import java.util.TimeZone;
 /** Single transactional writer used after face verification. */
 final class AttendanceRecorder {
     static String currentSlot(SQLiteDatabase db, String subject, String day, Date now) {
-        SimpleDateFormat key = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
-        key.setTimeZone(SmartSchedulePlanner.ZONE);
-        if (day.equals(key.format(now))) {
-            try (Cursor c = db.rawQuery("SELECT time_slot FROM subjects WHERE subject_id=?", new String[]{subject})) {
-                if (c.moveToFirst()) {
-                    SmartSchedulePlanner.Course course = new SmartSchedulePlanner.Course(subject, subject, c.getString(0), null, null);
-                    for (SmartSchedulePlanner.Occurrence row : SmartSchedulePlanner.upcoming(
-                            java.util.Collections.singletonList(course), now.getTime() - 15 * 60000L, 2)) {
-                        if (row.start <= now.getTime() && now.getTime() <= row.end + 15 * 60000L) {
-                            day = key.format(new Date(row.start));
-                            break;
-                        }
-                    }
-                }
-            }
-        }
         SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.ROOT);
         clock.setTimeZone(SmartSchedulePlanner.ZONE);
         return new ShiftClock(db, subject).slot(day, clock.format(now));
@@ -37,7 +21,7 @@ final class AttendanceRecorder {
         return slot.substring(6,8) + "/" + slot.substring(4,6) + "/" + slot.substring(0,4);
     }
 
-    /** Normalize the selected class day, which can precede the scan's wall-clock day. */
+    /** Normalize the selected class day. */
     static String storageDay(String slot) {
         String date = AttendanceDate.toIso(displayDay(slot));
         if (date == null) throw new IllegalArgumentException("Ngày điểm danh không hợp lệ");

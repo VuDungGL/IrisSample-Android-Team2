@@ -251,16 +251,18 @@ public final class FaceRepository {
     /** Admin profile and its new embedding commit in the same physical database. */
     @WorkerThread public DuplicateCheckResult updateAdmin(String email, String newEmail, String password,
             String name, String dob, String phone, String gender, String path, String description, float[] embedding) {
-        return updateAdminInternal(email,newEmail,password,name,dob,phone,gender,path,description,embedding,false);
+        return updateAdminInternal(email,newEmail,password,name,dob,phone,gender,path,description,embedding,null,false);
     }
 
     @WorkerThread public DuplicateCheckResult updateAdminActive(String email, String newEmail, String password,
-            String name, String dob, String phone, String gender, String path, String description, float[] embedding) {
-        return updateAdminInternal(email,newEmail,password,name,dob,phone,gender,path,description,embedding,FaceModelConfig.isR50Active(context));
+            String name, String dob, String phone, String gender, String path, String description, float[] embedding,
+            float[] legacyEmbedding) {
+        return updateAdminInternal(email,newEmail,password,name,dob,phone,gender,path,description,embedding,legacyEmbedding,
+                FaceModelConfig.isR50Active(context));
     }
 
     private DuplicateCheckResult updateAdminInternal(String email, String newEmail, String password,
-            String name, String dob, String phone, String gender, String path, String description, float[] embedding, boolean r50) {
+            String name, String dob, String phone, String gender, String path, String description, float[] embedding, float[] legacyEmbedding, boolean r50) {
         synchronized (com.iritech.irissample.DatabaseWriteLock.class) {
             registrationLock.lock();
             try {
@@ -286,7 +288,14 @@ public final class FaceRepository {
                         if (duplicateStudent.moveToFirst()) throw new IllegalArgumentException("Email đã được sử dụng");
                     }
                     if (embedding != null) {
-                        float[] previous = r50 ? getEmbeddingR50(id,"admins") : getEmbedding(id, "admins");
+                        float[] stored = getEmbedding(id, "admins");
+                        float[] previous = r50 ? getEmbeddingR50(id,"admins") : stored;
+                        // Hồ sơ chỉ có mẫu 192D: mặt mới phải khớp bằng chính model 192D trước khi nâng cấp.
+                        if (embedding.length == Mbf512SimilarityCalculator.VECTOR_DIMENSION
+                                && !Mbf512SimilarityCalculator.isValidEmbedding(previous)
+                                && FaceSimilarityCalculator.isValidEmbedding(stored)
+                                && !FaceSimilarityCalculator.isMatch(stored, legacyEmbedding))
+                            throw new IllegalArgumentException("Khuôn mặt không khớp với tài khoản hiện tại");
                         if (r50 && previous == null && Mbf512SimilarityCalculator.isValidEmbedding(getEmbedding(id,"admins")))
                             throw new IllegalArgumentException("Không thể xác minh mẫu giảng viên cũ. Hãy cập nhật hồ sơ bằng model cũ trước.");
                         if (previous != null && previous.length == embedding.length
@@ -712,6 +721,14 @@ public final class FaceRepository {
             return getEmbeddingR50(id, type);
         }
         return "students".equals(type) ? getEmbedding512(id) : getEmbedding(id, "admins");
+    }
+
+    /** Mẫu để đối chiếu giảng viên: mẫu 512D đang dùng, hoặc mẫu 192D cũ nếu chưa nâng cấp. */
+    @WorkerThread public float[] getAdminReference(String id) {
+        float[] active = getActive512Embedding(id, "admins");
+        if (active != null) return active;
+        float[] legacy = getEmbedding(id, "admins");
+        return FaceSimilarityCalculator.isValidEmbedding(legacy) ? legacy : null;
     }
 
     @WorkerThread public boolean saveActive512Embedding(String id, String type, String name, float[] embedding512) {

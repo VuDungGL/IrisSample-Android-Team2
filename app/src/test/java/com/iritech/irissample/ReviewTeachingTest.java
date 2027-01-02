@@ -52,12 +52,14 @@ public class ReviewTeachingTest {
         assertFalse(SubjectValidator.isValidTimeSlot("???"));
     }
 
-    // 08. overlaps xét phút giao thực tế qua đêm, tránh báo trùng khi chỉ chạm giờ kết thúc.
-    @Test public void oneMinuteOverlapAcrossYearBoundary() {
-        String first = "Thứ 5 - 23:00 đến 00:01";
-        String last = "2026-12-31", next = "2027-01-01";
-        assertTrue(ScheduleOverlap.overlaps(first,last,last,"Thứ 6 - 00:00 đến 01:00",next,next));
-        assertFalse(ScheduleOverlap.overlaps(first,last,last,"Thứ 6 - 00:01 đến 01:00",next,next));
+    // 08. ScheduleOverlap chỉ nhận ca trong ngày. Giữ kiểm tra biên giao nhau đúng một phút.
+    @Test public void oneMinuteOverlapAndAdjacentClassesOnLastDayOfYear() {
+        String day = "2026-12-31";
+        String first = "Thứ 5 - 22:00 đến 23:01";
+        assertTrue(ScheduleOverlap.overlaps(first, day, day, "Thứ 5 - 23:00 đến 23:44", day, day));
+        assertFalse(ScheduleOverlap.overlaps(first, day, day, "Thứ 5 - 23:01 đến 23:44", day, day));
+        assertThrows(IllegalArgumentException.class, () -> ScheduleOverlap.overlaps(
+                "Thứ 5 - 23:00 đến 00:01", day, day, "Thứ 6 - 00:00 đến 01:00", "2027-01-01", "2027-01-01"));
     }
 
     // 08. overlaps loại lịch hỏng thay vì coi là không xung đột khi kiểm tra môn thứ hai.

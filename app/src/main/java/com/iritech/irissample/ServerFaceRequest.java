@@ -22,13 +22,11 @@ import com.iritech.irissample.sync.data.ServerModeRepository;
 import com.iritech.irissample.sync.model.CheckinFaceResponse;
 import com.iritech.irissample.sync.worker.SyncWorkScheduler;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.TimeZone;
-import java.util.UUID;
 
 /** Owns the upload and its staged file across Activity recreation. */
 public final class ServerFaceRequest extends AndroidViewModel {
@@ -50,6 +48,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
         final String studentId;
         final String checkinTime;
         final String checkinDate;
+        /** Không tới được máy chủ; studentId là sinh viên đã chọn, null khi để máy chủ tự nhận diện. */
+        boolean unreachable;
 
         State(Phase phase, String message) {
             this(phase, message, null, null, null);
@@ -77,6 +77,7 @@ public final class ServerFaceRequest extends AndroidViewModel {
     private final AndroidSyncPrefs prefs;
     private final ServerModeRepository repositoryOverride;
     private File activePhoto;
+    private String requestedStudent;
     private boolean cleared;
 
     public ServerFaceRequest(Application application) {
@@ -98,6 +99,7 @@ public final class ServerFaceRequest extends AndroidViewModel {
     }
 
     void identify(String subjectId, File photo) {
+        if (!isUploading()) requestedStudent = null;
         this.<JsonObject>submit(photo, true, (repository, callback) -> repository.identifyFace(subjectId, photo, callback),
                 response -> null, null, response -> identified(response, subjectId));
     }
@@ -142,9 +144,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
                 subjectId, dateFormat.format(now).replace("-", ""), now);
         String date = AttendanceRecorder.storageDay(slot);
         String time = timeFormat.format(now);
-        // Preserve legacy UUIDs for the first class and separate additional shifts.
-        String key = "attendance:" + studentId.length() + ":" + studentId + subjectId + ":" + date + slot.substring(8);
-        String uuid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
+        String uuid = AttendanceRecorder.checkinUuid(studentId, subjectId, slot);
+        if (!isUploading()) requestedStudent = studentId;
         this.<CheckinFaceResponse>submit(photo, true,
                 (repository, callback) -> repository.checkinFaceOnline(
                         studentId, subjectId, time, date, uuid, photo, callback),
@@ -226,7 +227,10 @@ public final class ServerFaceRequest extends AndroidViewModel {
             return;
         }
         if (!hasNetwork(getApplication())) {
-            reject(photo, checkin, checkin ? OFFLINE : "Chưa có kết nối mạng, không thể đăng ký online");
+            if (checkin) {
+                if (photo != null) FacePhotoFiles.deleteTemp(photo.getPath());
+                state.setValue(unreachable(OFFLINE));
+            } else reject(photo, false, "Chưa có kết nối mạng, không thể đăng ký online");
             return;
         }
         if (!isValidPhoto(photo)) {
@@ -256,7 +260,8 @@ public final class ServerFaceRequest extends AndroidViewModel {
                 }
 
                 @Override public void onError(String message, String code) {
-                    main.post(() -> complete(photo, checkin, session, serverUrl, apiError(message, code, checkin), success));
+                    main.post(() -> complete(photo, checkin, session, serverUrl, apiError(message, code, checkin), success,
+                            checkin && "NETWORK_ERROR".equals(code)));
                 }
             });
         } catch (RuntimeException e) {
@@ -270,11 +275,23 @@ public final class ServerFaceRequest extends AndroidViewModel {
         state.setValue(new State(Phase.ERROR, message));
     }
 
+    private State unreachable(String message) {
+        State failed = new State(Phase.ERROR, message, requestedStudent, null, null);
+        failed.unreachable = true;
+        return failed;
+    }
+
     private void complete(File photo, boolean checkin, long session, String serverUrl, String error, State success) {
+        complete(photo, checkin, session, serverUrl, error, success, false);
+    }
+
+    private void complete(File photo, boolean checkin, long session, String serverUrl, String error, State success,
+                          boolean unreachable) {
         if (activePhoto != photo) return;
         if (!prefs.isServerMode() || prefs.isScopeInvalid() || prefs.getSessionGeneration() != session
                 || !Objects.equals(serverUrl, prefs.getServerUrl())) {
             error = AUTH_REQUIRED;
+            unreachable = false;
         }
         activePhoto = null;
         if (checkin || error == null || cleared) FacePhotoFiles.deleteTemp(photo.getPath());
@@ -293,7 +310,7 @@ public final class ServerFaceRequest extends AndroidViewModel {
         if (!cleared) {
             state.setValue(error == null
                     ? success
-                    : new State(Phase.ERROR, error));
+                    : unreachable ? unreachable(error) : new State(Phase.ERROR, error));
         }
     }
 

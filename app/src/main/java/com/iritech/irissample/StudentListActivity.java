@@ -63,6 +63,8 @@ public class StudentListActivity extends AppCompatActivity {
 
     private String selectedStudentId = null;
     private String pendingLocalStudentId;
+    private boolean pendingTemporary;
+    private long temporaryGeneration = -1;
     private final java.util.concurrent.ExecutorService attendanceWorker =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private String currentSubjectId  = null;
@@ -276,6 +278,8 @@ public class StudentListActivity extends AppCompatActivity {
             identifySubject = savedInstanceState.getString("identifySubject");
             identifyGeneration = savedInstanceState.getLong("identifyGeneration", -1);
             pendingLocalStudentId = savedInstanceState.getString("pendingLocalStudentId");
+            pendingTemporary = savedInstanceState.getBoolean("pendingTemporary");
+            temporaryGeneration = savedInstanceState.getLong("temporaryGeneration", -1);
         }
 
         //LicenseInfo licenseInfo = LicenseInfo.getInstance();
@@ -604,6 +608,10 @@ public class StudentListActivity extends AppCompatActivity {
                 // ON_TIME_WINDOW hoặc LATE_WINDOW -> hợp lệ, tiếp tục nhập mật khẩu
             }
 
+            if (online && !OfflineNote.online(this)) {
+                offerTemporaryCheckin(selectedStudentId, false);
+                return;
+            }
             if (online && selectedStudentId == null) {
                 startOnlineFaceCapture(null);
                 return;
@@ -658,16 +666,45 @@ public class StudentListActivity extends AppCompatActivity {
             onlineRequest.clearFeedback();
             CheckinFeedback.success(this);
             showAttendanceSuccess(state.studentId, state.checkinTime, state.checkinDate,
-                    ServerFaceRequest.ALREADY.equals(state.message));
+                    ServerFaceRequest.ALREADY.equals(state.message), false);
         } else if (state.phase == ServerFaceRequest.Phase.ERROR) {
             onlineRequest.clearFeedback();
             CheckinFeedback.failure(this);
-            if (ServerFaceRequest.OFFLINE.equals(state.message)) {
-                AppNotice.makeText(this, state.message, Toast.LENGTH_LONG).show();
+            if (state.unreachable) {
+                // Mật khẩu của sinh viên này đã được kiểm tra trước khi chụp.
+                offerTemporaryCheckin(state.studentId, true);
             } else {
                 ServerFaceRequest.showFeedback(btnIdentify, state.message, false);
             }
         }
+    }
+
+    /** Không tới được máy chủ: chỉ lưu tạm khi người dùng đồng ý; khuôn mặt vẫn được đối chiếu trên máy. */
+    private void offerTemporaryCheckin(String studentId, boolean passwordVerified) {
+        if (!syncPrefs.isServerMode()
+                || !AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this);
+        if (studentId == null) {
+            dialog.setTitle("Chưa kết nối được máy chủ")
+                    .setMessage("Khi mất mạng, máy không tự nhận ra sinh viên được. "
+                            + "Hãy chọn một sinh viên trong danh sách rồi bấm Điểm danh để điểm danh tạm trên máy này.")
+                    .setPositiveButton("Đã hiểu", null).show();
+            return;
+        }
+        if (!FaceReferenceGuard.hasMbf512ReferenceFace(this, dbHelper, studentId)) {
+            dialog.setTitle("Chưa thể điểm danh tạm")
+                    .setMessage("Máy này chưa có khuôn mặt đã duyệt của sinh viên nên không thể đối chiếu khi mất mạng. "
+                            + "Hãy điểm danh lại khi có mạng.")
+                    .setPositiveButton("Đã hiểu", null).show();
+            return;
+        }
+        dialog.setTitle("Điểm danh tạm trên máy này?")
+                .setMessage("Chưa kết nối được máy chủ. Lượt điểm danh sẽ lưu trong máy và tự gửi khi có mạng lại.")
+                .setPositiveButton("Điểm danh tạm", (d, which) -> {
+                    if (passwordVerified) startFaceCaptureFlow(studentId, true);
+                    else if (Objects.equals(studentId, selectedStudentId)) showPasswordDialog(true, true);
+                })
+                .setNegativeButton("Hủy", null).show();
     }
 
     private void openAddStudent(String subjectId) {
@@ -1008,7 +1045,7 @@ public class StudentListActivity extends AppCompatActivity {
         return DatabaseHelper.dateKey(date);
     }
 
-    private void markAttendance(String studentId) {
+    private void markAttendance(String studentId, boolean temporary) {
         if (!AccessPolicy.can(dbHelper, AccessPolicy.Action.ATTENDANCE, currentSubjectId)) return;
         if (currentSubjectId == null || currentSubjectId.isEmpty()) return;
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
@@ -1035,12 +1072,18 @@ public class StudentListActivity extends AppCompatActivity {
         attendanceWorker.execute(() -> {
             try {
                 AttendanceRecorder.Receipt receipt = AttendanceRecorder.recordReceipt(this, studentId, subjectId);
-                if (receipt != null) com.iritech.irissample.sync.worker.SyncWorkScheduler.triggerSyncIfServerMode(this);
+                if (receipt != null) {
+                    try { com.iritech.irissample.sync.worker.SyncWorkScheduler.triggerSyncIfServerMode(this); }
+                    catch (RuntimeException notScheduled) {
+                        // Lượt đã lưu; màn hình và lần mở app sau vẫn gửi hàng chờ.
+                        android.util.Log.w("StudentListActivity", "Could not schedule sync after check-in");
+                    }
+                }
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     if (receipt != null) {
                         CheckinFeedback.success(this);
-                        showAttendanceSuccess(studentId, receipt.time, receipt.date);
+                        showAttendanceSuccess(studentId, receipt.time, receipt.date, false, temporary);
                         applyFilters();
                     } else {
                         CheckinFeedback.failure(this);
@@ -1058,11 +1101,8 @@ public class StudentListActivity extends AppCompatActivity {
         });
     }
 
-    private void showAttendanceSuccess(String studentId, String currentTime, String currentDate) {
-        showAttendanceSuccess(studentId, currentTime, currentDate, false);
-    }
-
-    private void showAttendanceSuccess(String studentId, String currentTime, String currentDate, boolean duplicate) {
+    private void showAttendanceSuccess(String studentId, String currentTime, String currentDate, boolean duplicate,
+                                       boolean temporary) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         String studentName = studentId;
         try (Cursor cursor = db.rawQuery("SELECT " + DatabaseHelper.COL_FULL_NAME + " FROM " + DatabaseHelper.TABLE_STUDENTS +
@@ -1084,7 +1124,7 @@ public class StudentListActivity extends AppCompatActivity {
 
         dialog.setBestImages(null, null, null);
         dialog.setMessage((duplicate ? ServerFaceRequest.ALREADY : "Điểm danh thành công!") + "\n\nSinh viên: " + studentName + "\nThời gian: " + currentTime + "\nNgày: " + currentDate
-                + OfflineNote.of(this));
+                + (temporary ? OfflineNote.text(true, false) : OfflineNote.of(this)));
 
         reloadStudents(currentSubjectId);
     }
@@ -1109,6 +1149,8 @@ public class StudentListActivity extends AppCompatActivity {
         outState.putString("identifySubject", identifySubject);
         outState.putLong("identifyGeneration", identifyGeneration);
         outState.putString("pendingLocalStudentId", pendingLocalStudentId);
+        outState.putBoolean("pendingTemporary", pendingTemporary);
+        outState.putLong("temporaryGeneration", temporaryGeneration);
     }
 
     @Override
@@ -1149,7 +1191,13 @@ public class StudentListActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_FACE_CAPTURE) {
             String expectedStudentId = pendingLocalStudentId;
             pendingLocalStudentId = null;
-            if (syncPrefs.isServerMode()) return;
+            boolean temporary = pendingTemporary;
+            pendingTemporary = false;
+            if (syncPrefs.isServerMode() != temporary) return;
+            if (temporary && temporaryGeneration != syncPrefs.getSessionGeneration()) {
+                AppNotice.makeText(this, "Phiên đăng nhập đã thay đổi. Hãy điểm danh lại.", Toast.LENGTH_LONG).show();
+                return;
+            }
             if (resultCode == RESULT_OK && data != null) {
                 String photoPath = data.getStringExtra(FaceCaptureActivity.RESULT_PHOTO_PATH);
                 boolean isFaceMatched = data.getBooleanExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, false);
@@ -1157,7 +1205,7 @@ public class StudentListActivity extends AppCompatActivity {
                 if (isFaceMatched && photoPath == null) {
                     String capturedStudentId = data.getStringExtra(FaceCaptureActivity.EXTRA_STUDENT_ID);
                     if (expectedStudentId != null && expectedStudentId.equals(capturedStudentId)) {
-                        markAttendance(capturedStudentId);
+                        markAttendance(capturedStudentId, temporary);
                     } else {
                         CheckinFeedback.failure(this);
                         AppNotice.makeText(this, "Phiên điểm danh không hợp lệ. Vui lòng thử lại.", Toast.LENGTH_LONG).show();
@@ -1243,8 +1291,10 @@ public class StudentListActivity extends AppCompatActivity {
         else onlineRequest.checkIn(studentId, currentSubjectId, path == null ? null : new File(path));
     }
 
-    private void startFaceCaptureFlow(String studentId) {
+    /** @param temporary chế độ máy chủ nhưng mất mạng: lượt lưu trong máy và chờ gửi */
+    private void startFaceCaptureFlow(String studentId, boolean temporary) {
         if (!AttendanceRoster.requireStudents(this, currentSubjectId)) return;
+        if (syncPrefs.isServerMode() != temporary) return;
         if (!FaceReferenceGuard.hasReferenceFace(this, dbHelper, studentId)) {
             FaceReferenceGuard.showMissingReferenceDialog(this);
             return;
@@ -1262,6 +1312,8 @@ public class StudentListActivity extends AppCompatActivity {
         }
 
         pendingLocalStudentId = studentId;
+        pendingTemporary = temporary;
+        temporaryGeneration = syncPrefs.getSessionGeneration();
         Intent intent = new Intent(StudentListActivity.this, FaceCaptureActivity.class);
         intent.putExtra(FaceCaptureActivity.EXTRA_STUDENT_ID, studentId);
         intent.putExtra(FaceCaptureActivity.EXTRA_EXISTING_PHOTO, existingPhotoPath);
@@ -1386,6 +1438,10 @@ public class StudentListActivity extends AppCompatActivity {
     }
 
     private void showPasswordDialog(boolean online) {
+        showPasswordDialog(online, false);
+    }
+
+    private void showPasswordDialog(boolean online, boolean temporary) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Nhập mật khẩu");
 
@@ -1421,8 +1477,8 @@ public class StudentListActivity extends AppCompatActivity {
                 // Khung giờ điểm danh đã được kiểm tra ngay khi bấm nút "Điểm danh"
                 // (xem onClickListener của btnIdentify trong onCreate).
                 dialog.dismiss();
-                if (online) startOnlineFaceCapture(requestedId);
-                else startFaceCaptureFlow(requestedId);
+                if (online && !temporary) startOnlineFaceCapture(requestedId);
+                else startFaceCaptureFlow(requestedId, temporary);
             });
         }));
         dialog.show();

@@ -28,6 +28,13 @@ final class AttendanceRecorder {
         return date;
     }
 
+    /** Mã chung của một lượt điểm danh: gửi lên máy chủ trực tiếp hay gửi sau từ máy đều ra cùng một lượt. */
+    static String checkinUuid(String student, String subject, String slot) {
+        // Preserve legacy UUIDs for the first class and separate additional shifts.
+        String key = "attendance:" + student.length() + ":" + student + subject + ":" + storageDay(slot) + slot.substring(8);
+        return java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
     static boolean alreadyRecorded(SQLiteDatabase db, String subject, String student, String slot) {
         String day = slot.substring(0, 8);
         ShiftClock shifts = new ShiftClock(db, subject);
@@ -74,6 +81,13 @@ final class AttendanceRecorder {
                 ContentValues row = new ContentValues();
                 row.put("student_id", studentId); row.put("subject_id", subjectId);
                 row.put("checkin_date", storageDay(slot)); row.put("checkin_time", time.format(now));
+                if (new com.iritech.irissample.sync.data.AndroidSyncPrefs(context).isServerMode()) {
+                    String uuid = checkinUuid(studentId, subjectId, slot);
+                    // Dòng cũ đã sửa sang ngày khác vẫn giữ mã này; khi đó để cơ sở dữ liệu tự sinh mã mới.
+                    try (Cursor used = db.rawQuery("SELECT 1 FROM checkin_history WHERE uuid=?", new String[]{uuid})) {
+                        if (!used.moveToFirst()) row.put("uuid", uuid);
+                    }
+                }
                 db.insertOrThrow("checkin_history", null, row);
                 TransactionalOperationAudit.record(context, db,
                         TransactionalOperationAudit.Action.LEGACY_ATTENDANCE_RECORD, studentId, subjectId);

@@ -432,6 +432,172 @@ public class ServerFaceRequestRobolectricTest {
         }
     }
 
+    @Test public void offlineCheckinAsksThenSavesOnceAndQueuesTheSameReceiptId() throws Exception {
+        try (ActivityController<StudentListActivity> controller = attendanceController()) {
+            StudentListActivity screen = controller.get();
+            addFaceTemplate(screen.dbHelper);
+            request.checkIn(STUDENT, SUBJECT, newPhoto());
+            String onlineUuid = repository.uuid;
+            repository.checkin.onError("timeout", "NETWORK_ERROR");
+            idle();
+            // Lượt trực tuyến hỏng vì mạng: mật khẩu đã kiểm tra nên chỉ hỏi rồi chụp lại để đối chiếu trên máy.
+            assertOffer("Điểm danh tạm trên máy này?").getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            idle();
+            org.robolectric.shadows.ShadowActivity.IntentForResult camera =
+                    shadowOf(screen).getNextStartedActivityForResult();
+            assertEquals(1002, camera.requestCode);
+            assertFalse(camera.intent.getBooleanExtra(FaceCaptureActivity.EXTRA_PHOTO_ONLY, false));
+            assertEquals(0, countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+
+            finishLocalCapture(screen, true);
+            assertEquals(1, countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+            String message = ((TextView) ShadowDialog.getLatestDialog().findViewById(R.id.tv_result_msg)).getText().toString();
+            assertTrue(message, message.contains("đã lưu trong máy"));
+            try (Cursor row = screen.dbHelper.getReadableDatabase().rawQuery(
+                    "SELECT h.uuid,o.status,o.operation FROM checkin_history h JOIN sync_outbox o ON o.uuid=h.uuid", null)) {
+                assertEquals(1, row.getCount());
+                assertTrue(row.moveToFirst());
+                assertEquals(onlineUuid, row.getString(0));
+                assertEquals("PENDING", row.getString(1));
+                assertEquals("INSERT", row.getString(2));
+            }
+            finishLocalCapture(screen, true);
+            assertEquals("kết quả camera lặp lại không ghi thêm", 1,
+                    countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+        }
+    }
+
+    @Test public void offlineButtonAsksBeforePasswordAndCancelRecordsNothing() throws Exception {
+        try (ActivityController<StudentListActivity> controller = attendanceController()) {
+            StudentListActivity screen = controller.get();
+            goOffline();
+            screen.findViewById(R.id.btnIdentify).performClick();
+            idle();
+            assertOffer("Chưa kết nối được máy chủ");
+
+            screen.adapter.getView(0, null, screen.listViewStudents).findViewById(R.id.layoutRoot).performClick();
+            screen.findViewById(R.id.btnIdentify).performClick();
+            idle();
+            assertOffer("Chưa thể điểm danh tạm");
+
+            addFaceTemplate(screen.dbHelper);
+            screen.findViewById(R.id.btnIdentify).performClick();
+            idle();
+            assertOffer("Điểm danh tạm trên máy này?").getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            idle();
+            assertNull(shadowOf(screen).getNextStartedActivityForResult());
+
+            screen.findViewById(R.id.btnIdentify).performClick();
+            idle();
+            assertOffer("Điểm danh tạm trên máy này?").getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            idle();
+            AlertDialog password = assertOffer("Nhập mật khẩu");
+            enterPassword(password, "9999");
+            assertNull(shadowOf(screen).getNextStartedActivityForResult());
+            enterPassword(password, "1234");
+            assertEquals(1002, shadowOf(screen).getNextStartedActivityForResult().requestCode);
+            assertEquals(0, repository.calls);
+
+            finishLocalCapture(screen, false);
+            assertEquals(0, countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+        }
+    }
+
+    @Test public void temporaryCaptureSurvivesRotationButNotAnotherSessionOrMode() throws Exception {
+        try (ActivityController<StudentListActivity> controller = attendanceController()) {
+            StudentListActivity screen = controller.get();
+            addFaceTemplate(screen.dbHelper);
+            startTemporaryCapture(screen);
+            prefs.saveServerLogin("other-token", "other-refresh", "other-admin");
+            finishLocalCapture(screen, true);
+            assertEquals(0, countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+
+            startTemporaryCapture(screen);
+            prefs.setServerMode(false);
+            finishLocalCapture(screen, true);
+            assertEquals(0, countRows(screen.dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+
+            prefs.setServerMode(true);
+            startTemporaryCapture(screen);
+            android.os.Bundle state = new android.os.Bundle();
+            controller.saveInstanceState(state);
+            try (ActivityController<StudentListActivity> again = Robolectric.buildActivity(StudentListActivity.class,
+                    new Intent(app, StudentListActivity.class).putExtra("subject_id", SUBJECT).putExtra("USER_EMAIL", ADMIN))) {
+                installRequestModel(again.get());
+                again.setup(state);
+                finishLocalCapture(again.get(), true);
+                assertEquals(1, countRows(again.get().dbHelper, DatabaseHelper.TABLE_CHECKIN_HISTORY));
+            }
+        }
+    }
+
+    @Test public void serverRefusalNeverOffersTemporaryCheckin() throws Exception {
+        try (ActivityController<StudentListActivity> controller = attendanceController()) {
+            addFaceTemplate(controller.get().dbHelper);
+            for (String code : new String[]{"HTTP_422", "HTTP_403", "HTTP_503", "HTTP_401"}) {
+                request.checkIn(STUDENT, SUBJECT, newPhoto());
+                repository.checkin.onError(null, code);
+                idle();
+                assertNull(code, ShadowAlertDialog.getLatestAlertDialog());
+            }
+            request.identify(SUBJECT, newPhoto());
+            repository.auto.onError(null, "NETWORK_ERROR");
+            idle();
+            assertOffer("Chưa kết nối được máy chủ");
+        }
+    }
+
+    private void startTemporaryCapture(StudentListActivity screen) throws Exception {
+        request.checkIn(STUDENT, SUBJECT, newPhoto());
+        repository.checkin.onError(null, "NETWORK_ERROR");
+        idle();
+        assertOffer("Điểm danh tạm trên máy này?").getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        assertNotNull(shadowOf(screen).getNextStartedActivityForResult());
+    }
+
+    private void finishLocalCapture(StudentListActivity screen, boolean matched) throws Exception {
+        screen.onActivityResult(1002, android.app.Activity.RESULT_OK, new Intent()
+                .putExtra(FaceCaptureActivity.EXTRA_STUDENT_ID, STUDENT)
+                .putExtra(FaceCaptureActivity.RESULT_FACE_MATCHED, matched));
+        Field worker = StudentListActivity.class.getDeclaredField("attendanceWorker");
+        worker.setAccessible(true);
+        ((ExecutorService) worker.get(screen)).submit(() -> {}).get(30, TimeUnit.SECONDS);
+        idle();
+    }
+
+    private static void enterPassword(AlertDialog dialog, String value) throws Exception {
+        ViewGroup form = (ViewGroup) ((ViewGroup) dialog.findViewById(android.R.id.custom)).getChildAt(0);
+        ((EditText) form.getChildAt(0)).setText(value);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Field worker = CheckinAuthentication.class.getDeclaredField("WORKER");
+        worker.setAccessible(true);
+        ((ExecutorService) worker.get(null)).submit(() -> {}).get(30, TimeUnit.SECONDS);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private static AlertDialog assertOffer(String title) {
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(title, dialog);
+        assertEquals(title, shadowOf(dialog).getTitle().toString());
+        return dialog;
+    }
+
+    private void goOffline() {
+        ConnectivityManager manager = app.getSystemService(ConnectivityManager.class);
+        shadowOf(manager).setNetworkCapabilities(manager.getActiveNetwork(), ShadowNetworkCapabilities.newInstance());
+    }
+
+    private void addFaceTemplate(DatabaseHelper db) {
+        float[] vector = new float[512];
+        vector[0] = 1f;
+        com.iritech.irissample.face.FaceModelConfig.setActiveModel(app, com.iritech.irissample.face.FaceModelConfig.MODEL_MBF);
+        ContentValues face = new ContentValues();
+        face.put("embedding_512", com.iritech.irissample.database.face.Mbf512EmbeddingConverter.fromMbf512(vector));
+        db.applyRemote(() -> assertEquals(1, db.getWritableDatabase().update("students", face, "student_id=?",
+                new String[]{STUDENT})));
+    }
+
     private ActivityController<StudentListActivity> attendanceController() {
         DatabaseHelper db = signedInDatabase();
         ContentValues enrollment = new ContentValues();

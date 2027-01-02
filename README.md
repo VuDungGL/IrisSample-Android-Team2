@@ -41,21 +41,24 @@
 
 | Vai trò | Phạm vi chức năng |
 | :--- | :--- |
-| **Super Admin** | Quản lý toàn bộ hệ thống, tài khoản Admin/Giảng viên, môn học, sinh viên, cấu hình gửi báo cáo email tự động và sao lưu/khôi phục database mã hóa. |
-| **Admin (Giảng viên)** | Quản lý môn học được phân công, ghi danh sinh viên, mở điểm danh khuôn mặt/QR, theo dõi cảnh báo chuyên cần và đối soát lịch học. |
-| **Student (Sinh viên)** | Giao diện tự phục vụ 3 tab (*Trang chủ*, *Môn học*, *Cá nhân*): xem lịch học hôm nay, tự điểm danh khuôn mặt/QR và cập nhật thông tin liên hệ. |
+| **Super Admin** | Quản lý toàn bộ hệ thống, tài khoản Admin/Giảng viên, môn học, sinh viên, duyệt khuôn mặt, cấu hình gửi báo cáo email tự động, sao lưu/khôi phục database mã hóa và nhận nhắc sao lưu/đồng bộ ngoài màn hình điện thoại. |
+| **Admin (Giảng viên)** | Quản lý môn học được phân công, ghi danh sinh viên, mở điểm danh khuôn mặt/QR (kèm thanh tiến độ trực tiếp ngoài màn hình khóa), duyệt khuôn mặt, vuốt đổi trạng thái điểm danh nhanh, theo dõi biểu đồ xu hướng, báo cáo bất thường và cảnh báo chuyên cần. |
+| **Student (Sinh viên)** | Giao diện tự phục vụ với thanh đáy cân đối kèm nút tròn nổi **Quét QR** chính giữa (*Trang chủ · Môn học — Quét QR — Lịch sử · Cá nhân*), hỗ trợ xem lịch học offline (`StudentSelfCache`), nhận thông báo duyệt mặt/nhắc chuyên cần ngoài điện thoại, Widget màn hình chính và ô bấm nhanh Quick Settings. |
 
 ### Điểm nổi bật kỹ thuật
 
 - **Nhận diện khuôn mặt & Chống giả mạo (Liveness):**
-  - Phát hiện khuôn mặt bằng **ML Kit**, trích xuất đặc trưng với **MobileFaceNet (192D / 512D)** và **ResNet50 ONNX (`w600k_r50.onnx`)**, tự động phát hiện trùng lặp khuôn mặt khi đăng ký.
-  - Chống giả mạo qua thử thách ánh sáng (flash challenge), kiểm tra ảnh thật và bảo vệ phiên camera khi chuyển ứng dụng.
+  - Phát hiện khuôn mặt bằng **ML Kit**, trích xuất đặc trưng với **MobileFaceNet (192D / 512D)** và **ResNet50 ONNX (`w600k_r50.onnx`)**, tự động phát hiện trùng lặp khuôn mặt khi đăng ký; hỗ trợ **CameraX** (`CameraXFaceController`), tải mô hình R50 theo yêu cầu (`R50ModelDownloader`) và script tối ưu FP16/INT8 (`tools/convert_r50_fp16.py`).
+  - Chống giả mạo qua thử thách ánh sáng (flash challenge), kiểm tra ảnh thật, bảo vệ phiên camera khi chuyển ứng dụng và tổng hợp nhật ký trượt Liveness/Kiểm tra đột xuất tại **Báo cáo bất thường** (`AnomalyReportActivity`).
 - **Điểm danh linh hoạt:**
-  - Hỗ trợ điểm danh khuôn mặt, quét mã QR, nhiều ca học trong cùng một ngày.
-- **Đồng bộ 2 chiều tin cậy:**
-  - Change Data Capture (CDC) bằng SQLite Triggers ghi nhận thay đổi vào `sync_outbox`, chống lặp bằng cờ `is_suppressed`, phân trang Push/Pull và three-way merge cho lịch chuyên cần.
-- **Báo cáo, CSV & Giao diện:**
-  - Nhập/xuất danh sách sinh viên, môn học, giảng viên từ CSV; thống kê chuyên cần kèm biểu đồ; gửi email báo cáo tự động sau buổi học.
+  - Hỗ trợ điểm danh khuôn mặt, quét mã QR động (giảng viên có thanh thông báo tiến độ trực tiếp ngoài màn hình khóa, sinh viên có nút quét QR nhanh ngay giữa thanh đáy), kiểm tra đột xuất và nhiều ca học trong cùng một ngày.
+- **Thông báo & Tiện ích ngoài màn hình điện thoại (phân vai):**
+  - Hệ thống thông báo Android (`AppSystemNotifier` + `NotificationPollWorker` chạy nền qua WorkManager, chấm số **App Icon Badge**, cảnh báo chạm ngưỡng vắng 15%/20%, nhắc sao lưu offline cho Super Admin và nhắc đồng bộ khi có dữ liệu chờ).
+  - **Quick Settings Tile** (`QuickActionTileService`) và **Widget màn hình chính** (`NextClassWidget`) tự đổi chức năng theo vai trò (Sinh viên: *Quét QR*; Giảng viên: *Mở lớp hiện tại*; Super Admin: *Quản trị*).
+- **Đồng bộ 2 chiều tin cậy & Offline-first:**
+  - Change Data Capture (CDC) bằng SQLite Triggers ghi nhận thay đổi vào `sync_outbox`, chống lặp bằng cờ `is_suppressed`, phân trang Push/Pull, three-way merge cho lịch chuyên cần và cache cục bộ cho màn Sinh viên khi mất mạng.
+- **Báo cáo, CSV/PDF & Giao diện:**
+  - Nhập/xuất CSV, xuất bảng điểm danh **PDF có chỗ ký**, thống kê chuyên cần bằng **PieChart + BarChart xu hướng theo buổi**, vuốt trái/phải đổi *Vắng mặt ↔ Vắng có phép* kèm *Hoàn tác (Undo)*, gửi email báo cáo tự động sau buổi học.
   - Hỗ trợ **Dark Mode** (`values-night`), phóng to chữ lên đến `1.4x` trên màn hình hẹp và hướng dẫn trực quan theo từng vai trò.
 
 ---
@@ -68,7 +71,7 @@
 | **Giao diện (UI)** | AndroidX, AppCompat, Material Components, MPAndroidChart |
 | **Lưu trữ cục bộ** | SQLite (Triggers + Outbox CDC), Android Room |
 | **Mạng & Tác vụ nền** | Retrofit, OkHttp (`TokenAuthenticator`), Jetpack WorkManager |
-| **AI & Thị giác máy tính** | ML Kit Face Detection, TensorFlow Lite / LiteRT, ONNX Runtime |
+| **AI & Thị giác máy tính** | ML Kit Face Detection, CameraX (`1.4.2`), TensorFlow Lite / LiteRT, ONNX Runtime |
 | **Build & CI/CD** | Gradle Wrapper (AGP `9.0.1`), GitHub Actions |
 
 ---
@@ -95,6 +98,7 @@ git lfs pull
 | :--- | :--- | :--- |
 | **APK Debug đầy đủ** *(Emulator + Máy thật)* | `./gradlew :app:assembleDebug` | `.\gradlew.bat :app:assembleDebug` |
 | **APK gọn cho máy thật** *(chỉ `arm64-v8a`)* | `./gradlew :app:assembleDebug -PapkAbi=arm64-v8a` | `.\gradlew.bat :app:assembleDebug -PapkAbi=arm64-v8a` |
+| **APK siêu gọn** *(bỏ `w600k_r50.onnx`, tải on-demand)* | `./gradlew :app:assembleDebug -PapkAbi=arm64-v8a -PexcludeR50Asset=true` | `.\gradlew.bat :app:assembleDebug -PapkAbi=arm64-v8a -PexcludeR50Asset=true` |
 
 File APK sau khi build nằm tại:
 ```text
@@ -117,7 +121,8 @@ IrisSample-Android-Team2/
 │       │   └── res/         # Layout, Drawable, Dark Mode (values-night)
 │       ├── test/            # Unit & Robolectric tests
 │       └── androidTest/     # Instrumented tests
-└── backend/                 # Kiểm thử headless phía server
+├── backend/                 # Kiểm thử headless phía server
+└── tools/                   # Script tối ưu mô hình ONNX (FP16 / INT8)
 ```
 
 ---
